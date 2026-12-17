@@ -1,0 +1,17 @@
+# Keep source consistent across Windows and Unix checkouts.
+* text=auto eol=lf
+
+# Binary assets must not be line-ending normalized.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+*.wav binary
+*.mp3 binary
+*.mp4 binary
+*.glb binary
+*.zip binary

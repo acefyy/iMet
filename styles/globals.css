@@ -1,0 +1,14 @@
+@import "tailwindcss" source(none);
+@import "./theme.css";
+@import "./typography.css";
+@import "./tokens.css";
+@import "./imet.css";
+
+@source "../app";
+@source "../components";
+@source "../lib/demo";
+@source "../utils";
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant rtl (&:dir(rtl));
+@custom-variant ltr (&:dir(ltr));

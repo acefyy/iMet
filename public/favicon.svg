@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>iMet</title>
+  <style>
+    .symbol-dark { display: none; }
+    @media (prefers-color-scheme: dark) {
+      .symbol-light { display: none; }
+      .symbol-dark { display: inline; }
+    }
+  </style>
+  <g class="symbol-light" fill="#191919" transform="translate(-50.69 -50.69) scale(1.396)">
+    <path d="M64 40 H100 Q116 40 116 56 V112 C116 152 92 180 44 192 V156 C68 148 80 136 80 120 H64 Q40 120 40 96 V64 Q40 40 64 40 Z" />
+    <path d="M192 216 H156 Q140 216 140 200 V144 C140 104 164 76 212 64 V100 C188 108 176 120 176 136 H192 Q216 136 216 160 V192 Q216 216 192 216 Z" />
+  </g>
+  <g class="symbol-dark" fill="#FFFFFF" transform="translate(5.12 5.12) scale(0.96)">
+    <g transform="translate(-50.69 -50.69) scale(1.396)">
+      <path d="M64 40 H100 Q116 40 116 56 V112 C116 152 92 180 44 192 V156 C68 148 80 136 80 120 H64 Q40 120 40 96 V64 Q40 40 64 40 Z" />
+      <path d="M192 216 H156 Q140 216 140 200 V144 C140 104 164 76 212 64 V100 C188 108 176 120 176 136 H192 Q216 136 216 160 V192 Q216 216 192 216 Z" />
+    </g>
+  </g>
+</svg>

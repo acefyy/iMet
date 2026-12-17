@@ -1,0 +1,57 @@
+# Dependencies and package-manager caches
+node_modules/
+.pnp.*
+.npm/
+.pnpm-store/
+.yarn/cache/
+.yarn/unplugged/
+
+# Next.js, TypeScript, and test output
+.next/
+out/
+build/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+.npmrc
+.vercel/
+.netlify/
+.wrangler/
+
+# Local editor, agent, and operating-system files
+.vscode/
+.idea/
+.zcode/
+.hallmark/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*.tmp
+*.bak
+
+# Logs and Python caches
+*.log
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local product documents, design sources, and supporting projects
+/project-resources/
+/.project-resources/

@@ -1,0 +1,113 @@
+/* Hallmark v2.0.0 | iMet brand tokens | locked DESIGN.md | light and dark appearances */
+
+@theme inline {
+  --font-sans: var(--font-geist);
+  --color-canvas: var(--imet-canvas);
+  --color-surface: var(--imet-surface);
+  --color-ink: var(--imet-ink);
+  --color-muted: var(--imet-muted);
+  --color-brand: var(--imet-butter);
+  --color-on-brand: var(--imet-dark-ink);
+  --color-link: var(--imet-focus);
+}
+
+:root {
+  color-scheme: light;
+  --imet-canvas: #f7f6f2;
+  --imet-surface: #fff;
+  --imet-surface-muted: #eeede7;
+  --imet-ink: #191919;
+  --imet-dark-ink: #191919;
+  --imet-muted: #62635b;
+  --imet-butter: #ffd84d;
+  --imet-pistachio: #dce7cb;
+  --imet-peach: #f2c5ae;
+  --imet-lavender: #ded6ee;
+  --imet-focus: #435bff;
+  --imet-line: #dadbd3;
+  --imet-control-line: #8b8e83;
+  --imet-danger: #b42318;
+  --imet-success: #067647;
+  --imet-overlay: rgb(25 25 25 / 45%);
+  --imet-tape: rgb(247 246 242 / 72%);
+  --imet-inset: rgb(255 255 255 / 48%);
+  --imet-slot-shadow: inset 0 1px 2px rgb(25 25 25 / 18%);
+  --imet-footer: #232620;
+  --imet-footer-ink: #f7f6f2;
+  --imet-footer-muted: #b4b7ad;
+  --imet-footer-line: #454a40;
+  --imet-control-edge: #cbc8bb;
+  --imet-action-edge: #c2a12e;
+  --imet-paper-back: #e5e3da;
+  --imet-clear: transparent;
+  --font-body: var(--font-geist), "Noto Sans Arabic", Arial, sans-serif;
+  --font-display: var(--font-bricolage), sans-serif;
+  --font-arabic: "Noto Sans Arabic", Arial, sans-serif;
+  --elevation-control: 0 3px 0 var(--imet-control-edge), 1px 5px 8px rgb(51 41 29 / 7%);
+  --elevation-paper: 0 1px 2px rgb(51 41 29 / 6%), 0 6px 16px rgb(51 41 29 / 5%);
+  --elevation-note: 1px 3px 4px rgb(51 41 29 / 10%), 3px 9px 18px rgb(51 41 29 / 8%);
+  --elevation-badge: 0 2px 4px rgb(51 41 29 / 8%), 5px 14px 28px rgb(51 41 29 / 12%);
+  --elevation-lifted: 0 3px 6px rgb(51 41 29 / 10%), 7px 20px 36px rgb(51 41 29 / 14%);
+}
+
+.dark {
+  color-scheme: dark;
+  --imet-canvas: #191b18;
+  --imet-surface: #232620;
+  --imet-surface-muted: #2c3029;
+  --imet-ink: #f7f6f2;
+  --imet-muted: #b4b7ad;
+  --imet-focus: #aab4ff;
+  --imet-line: #454a40;
+  --imet-control-line: #7f8379;
+  --imet-danger: #ffb4ab;
+  --imet-success: #8bdbac;
+  --imet-overlay: rgb(0 0 0 / 65%);
+  --imet-control-edge: #10120e;
+  --imet-paper-back: #30342c;
+  --elevation-control: 0 3px 0 var(--imet-control-edge), 1px 5px 8px rgb(0 0 0 / 18%);
+  --elevation-paper: 0 1px 0 rgb(247 246 242 / 5%), 2px 8px 16px rgb(0 0 0 / 16%);
+  --elevation-note: 1px 3px 4px rgb(0 0 0 / 18%), 3px 9px 18px rgb(0 0 0 / 18%);
+  --elevation-badge: 0 1px 0 rgb(247 246 242 / 8%), 5px 14px 28px rgb(0 0 0 / 22%);
+  --elevation-lifted: 0 1px 0 rgb(247 246 242 / 8%), 7px 20px 36px rgb(0 0 0 / 28%);
+}
+
+:root, :root.dark {
+  --font-inter: var(--font-geist);
+  --color-text-primary: var(--imet-ink);
+  --color-text-secondary: var(--imet-muted);
+  --color-text-tertiary: var(--imet-muted);
+  --color-text-placeholder: var(--imet-muted);
+  --color-text-disabled: var(--imet-muted);
+  --color-text-white: var(--imet-dark-ink);
+  --color-text-error-primary: var(--imet-danger);
+  --color-background-full: var(--imet-canvas);
+  --color-background-primary-default: var(--imet-surface);
+  --color-background-primary-hover: var(--imet-surface-muted);
+  --color-background-primary-active: var(--imet-surface-muted);
+  --color-background-secondary-default: var(--imet-surface-muted);
+  --color-background-secondary-hover: var(--imet-surface-muted);
+  --color-background-secondary-active: var(--imet-surface-muted);
+  --color-background-tertiary-default: var(--imet-surface-muted);
+  --color-background-tertiary-hover: var(--imet-surface-muted);
+  --color-background-quaternary-default: var(--imet-surface-muted);
+  --color-border-button-default: var(--imet-control-line);
+  --color-border-button-hover: var(--imet-ink);
+  --color-border-button-active: var(--imet-ink);
+  --color-separator-border: var(--imet-line);
+  --color-border-focus-ring: var(--imet-focus);
+  --color-border-error-default: var(--imet-danger);
+  --color-foreground-icon-primary: var(--imet-ink);
+  --color-foreground-icon-secondary: var(--imet-muted);
+  --color-foreground-icon-tertiary: var(--imet-muted);
+  --color-foreground-icon-quaternary: var(--imet-muted);
+  --color-foreground-icon-error: var(--imet-danger);
+  --color-accent-500: var(--imet-butter);
+  --color-accent-600: var(--imet-butter);
+  --color-accent-700: var(--imet-dark-ink);
+  --text-body-regular: 1rem;
+  --text-body-regular--line-height: 1.5;
+  --text-body-medium: 0.875rem;
+  --text-body-medium--font-weight: 550;
+  --text-body-medium--line-height: 1.4;
+}
