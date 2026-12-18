@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shell/navigation-link";
 import Image from "next/image";
 import { RiArrowRightUpLine } from "@remixicon/react";
 

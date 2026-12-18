@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shell/navigation-link";
 import { Button, buttonStyles, type ButtonProps, type ButtonLinkProps } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
 

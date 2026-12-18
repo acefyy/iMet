@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shell/navigation-link";
 import { RiArrowRightLine, RiSearchLine, RiShieldKeyholeLine, RiBookmarkLine, RiStarLine, RiFileTextLine } from "@remixicon/react";
 import { AppLink } from "@/components/ui/actions";
 import { BadgeLanyard } from "@/components/people/lanyard";

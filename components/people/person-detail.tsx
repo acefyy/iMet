@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shell/navigation-link";
 import { RiArrowLeftLine, RiArrowRightDownLine, RiFileCopyLine } from "@remixicon/react";
 import { AppButton } from "@/components/ui/actions";
 import { useDemo } from "@/components/demo/demo-provider";

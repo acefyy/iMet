@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shell/navigation-link";
 import Image from "next/image";
 import { RiStarFill, RiStarLine } from "@remixicon/react";
 import { AppButton } from "@/components/ui/actions";

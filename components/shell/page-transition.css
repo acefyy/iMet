@@ -1,0 +1,8 @@
+.page-transition { position: fixed; inset: 0; z-index: 10000; visibility: hidden; pointer-events: none; color: var(--imet-butter); contain: strict; }
+.page-transition[data-active=true] { visibility: visible; pointer-events: auto; }
+.page-transition svg { display: block; width: 100%; height: 100%; overflow: hidden; }
+.page-transition .marker-stroke { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.page-transition .marker-eraser { fill: none; stroke: #000; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.page-transition[data-reduced=true] { background: var(--imet-canvas); }
+.page-transition[data-reduced=true] svg { visibility: hidden; }
+@media (forced-colors: active) { .page-transition { color: Canvas; } }

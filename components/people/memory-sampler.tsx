@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shell/navigation-link";
 import { useState } from "react";
 import { RiArrowRightUpLine, RiSearchLine } from "@remixicon/react";
 import { Input } from "@/components/base/input/input";
