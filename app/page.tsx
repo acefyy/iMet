@@ -1,6 +1,7 @@
 import Link from "@/components/shell/navigation-link";
 import { RiArrowRightLine, RiSearchLine, RiShieldKeyholeLine, RiBookmarkLine, RiStarLine, RiFileTextLine } from "@remixicon/react";
 import { AppLink } from "@/components/ui/actions";
+import { MemoryNote } from "@/components/people/memory-note";
 import { BadgeLanyard } from "@/components/people/lanyard";
 import { MemorySampler } from "@/components/people/memory-sampler";
 import { landingPerson } from "@/lib/demo/fixtures";
@@ -11,19 +12,19 @@ export default function Home() {
       <div className="hero-copy">
         <h1 id="hero-title" className="hero-heading">Keep more than a <span className="marker">name.</span></h1>
         <p className="hero-description">Save who they are, where you met, and what you talked about.</p>
-        <div className="action-row"><AppLink href="/people" trailingIcon={RiArrowRightLine}>Try demo</AppLink><AppLink href="/signup" variant="secondary">Create account</AppLink></div>
+        <div className="action-row"><AppLink href="/demo/people" trailingIcon={RiArrowRightLine}>Try demo</AppLink><AppLink href="/signup" variant="secondary">Create account</AppLink></div>
         <p className="hero-hint">No account needed to look around.</p>
-        <div className="hero-example"><span className="meta muted">A small detail can bring someone back.</span><Link href="/people/ali-raza"><RiSearchLine size={20} aria-hidden /><span>The Shopify designer I met through Hassan</span><RiArrowRightLine size={20} aria-hidden /></Link></div>
+        <div className="hero-example"><span className="meta muted">A small detail can bring someone back.</span><Link href="/demo/people/ali-raza"><RiSearchLine size={20} aria-hidden /><span>The Shopify designer I met through Hassan</span><RiArrowRightLine size={20} aria-hidden /></Link></div>
       </div>
       <figure className="hero-art">
         <div className="hero-stage-label" aria-hidden="true"><RiBookmarkLine size={18} />Worth remembering</div>
         <BadgeLanyard person={landingPerson} compact />
-        <div className="memory-note" data-tape="true"><h2>A detail worth keeping</h2><p>Met Ali at NIC Lahore through Hassan. He designs Shopify stores.</p></div>
+        <MemoryNote heading="A detail worth keeping" attach="tape" rotate={-2} className="hero-memory-note"><p>Met Ali at NIC Lahore through Hassan. He designs Shopify stores.</p></MemoryNote>
         <figcaption className="hero-art-caption">Keep the little things that make someone familiar.</figcaption>
       </figure>
     </section>
     <section className="landing-recall" aria-labelledby="recall-title">
-      <div className="recall-copy"><h2 id="recall-title">The name is only the beginning.</h2><p>You might remember a place, an introduction, or a conversation before you remember a name. Keep those details together.</p><p className="recall-annotation">Start with the bit that stuck.</p><AppLink href="/people" variant="secondary" trailingIcon={RiArrowRightLine}>Look through the collection</AppLink></div>
+      <div className="recall-copy"><h2 id="recall-title">The name is only the beginning.</h2><p>You might remember a place, an introduction, or a conversation before you remember a name. Keep those details together.</p><p className="recall-annotation">Start with the bit that stuck.</p><AppLink href="/demo/people" variant="secondary" trailingIcon={RiArrowRightLine}>Look through the collection</AppLink></div>
       <MemorySampler />
     </section>
     <section className="landing-story" aria-labelledby="story-title">
@@ -36,8 +37,8 @@ export default function Home() {
     </section>
     <section className="landing-privacy" aria-labelledby="privacy-title">
       <div className="privacy-heading"><RiShieldKeyholeLine size={32} aria-hidden /><h2 id="privacy-title">A little space to try it.</h2></div>
-      <div className="privacy-copy"><p>This demo uses fictional people. Search and favorites work on your device. Accounts, adding people, and voice capture are still on the way.</p><p>No notes are sent to an AI service in this demo.</p><Link href="/privacy" className="privacy-link">Read about your demo data<RiArrowRightLine size={18} aria-hidden /></Link></div>
-      <div className="privacy-demo"><AppLink href="/people" trailingIcon={RiArrowRightLine}>Try demo</AppLink><span>No signup to explore.</span></div>
+      <div className="privacy-copy"><p>Your demo edits stay in this browser. Add people and memories, then search them by a familiar detail. Voice capture is not configured yet.</p><p>No notes are sent to an AI service in this demo.</p><Link href="/privacy" className="privacy-link">Read about your demo data<RiArrowRightLine size={18} aria-hidden /></Link></div>
+      <div className="privacy-demo"><AppLink href="/demo/people" trailingIcon={RiArrowRightLine}>Try demo</AppLink><span>No signup to explore.</span></div>
     </section>
   </>;
 }

@@ -1,5 +1,5 @@
 .imet-lanyard { width: 100%; min-width: 0; }
-.imet-lanyard__stage { position: relative; height: 620px; width: 100%; overflow: hidden; isolation: isolate; border-radius: 12px; cursor: grab; }
+.imet-lanyard__stage { position: relative; height: 620px; width: 100%; overflow: visible; border-radius: 12px; cursor: grab; }
 .imet-lanyard__stage:active { cursor: grabbing; }
 .imet-lanyard__stage:focus-visible { outline-offset: -4px; }
 .imet-lanyard__visual { width: 100%; height: 100%; }
@@ -10,14 +10,14 @@
 .static-badge-city, .static-badge-phone { margin-top: 12px; font-size: 14px; overflow-wrap: anywhere; }
 .static-badge-phone { font-variant-numeric: tabular-nums; }
 .imet-lanyard--compact .imet-lanyard__stage[data-static=true], .imet-lanyard--compact .imet-lanyard__stage[data-static=true] .imet-lanyard__fallback { min-height: 400px; }
-.imet-lanyard .lanyard { position: relative; width: 100%; height: 100%; overflow: hidden; }
-.imet-lanyard .lanyard-canvas { display: block; width: 100%; height: 100%; }
+.imet-lanyard .lanyard { position: relative; width: 100%; height: 100%; overflow: visible; }
+.lanyard-canvas { position: fixed; inset: 0; z-index: 20; display: block; width: 100vw; height: 100vh; pointer-events: none; }
 .imet-lanyard__fallback { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; pointer-events: none; }
 .imet-lanyard__fallback .static-stage { height: 100%; min-height: 0; width: 100%; padding: 0 24px 32px; }
 .imet-lanyard__fallback .lanyard-strap { height: 80px; width: 32px; flex-shrink: 0; display: grid; place-items: center; border: 0; color: var(--imet-paper, #F7F6F2); }
 .lanyard-strap span { writing-mode: vertical-rl; font: 600 16px/1 var(--font-display); }
 .imet-lanyard__fallback .static-badge { width: min(100%, 330px); min-height: 430px; padding: 32px; box-shadow: var(--elevation-badge); }
-.imet-lanyard__fallback .static-badge .person-initials { width: 96px; height: 96px; font-size: 40px; margin-block: 24px; }
+.imet-lanyard__fallback .static-badge .person-initials { width: 100%; height: auto; aspect-ratio: 2 / 1; border-radius: 10px; font-size: 40px; margin-block: 24px; }
 .imet-lanyard__fallback .static-badge .person-name { font-size: 32px; }
 .imet-lanyard__fallback .static-badge .person-role { font-size: 16px; }
 .imet-lanyard__fallback .static-badge-brand { margin-top: auto; padding-top: 24px; }
@@ -27,7 +27,7 @@
 .imet-lanyard__back-brand { margin-top: auto; font: 600 20px/1 var(--font-display); }
 .imet-lanyard--compact .imet-lanyard__stage { height: 400px; }
 .imet-lanyard--compact .imet-lanyard__fallback .static-badge { width: 240px; min-height: 280px; padding: 24px; }
-.imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-initials { width: 64px; height: 64px; font-size: 28px; margin-block: 8px 16px; }
+.imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-initials { font-size: 28px; margin-block: 8px 16px; }
 .imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-name { font-size: 24px; }
 .imet-lanyard--compact .imet-lanyard__fallback .lanyard-strap { height: 48px; }
 .imet-lanyard--compact .imet-lanyard__back { width: min(calc(100% - 48px), 280px); min-height: 0; padding: 24px; }
@@ -38,11 +38,11 @@
   .imet-lanyard__fallback .static-stage { padding-inline: 16px; }
   .imet-lanyard__fallback .static-badge { width: min(100%, 290px); min-height: 380px; padding: 24px; }
   .imet-lanyard__fallback .static-badge .person-name { font-size: 28px; }
-  .imet-lanyard__fallback .static-badge .person-initials { width: 80px; height: 80px; margin-block: 16px; }
+  .imet-lanyard__fallback .static-badge .person-initials { margin-block: 16px; }
   .imet-lanyard__back { min-height: 380px; padding: 24px; }
   .imet-lanyard--compact .imet-lanyard__stage { height: 340px; }
   .imet-lanyard--compact .imet-lanyard__fallback .static-badge { width: 220px; min-height: 250px; }
-  .imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-initials { display: none; }
+  .imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-initials { margin-block: 8px 16px; }
 }
 @media (forced-colors: active) {
   .imet-lanyard__back { border: 1px solid CanvasText; }

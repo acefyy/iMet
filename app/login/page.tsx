@@ -1,2 +1,4 @@
-import { ComingSoon } from "@/components/shell/coming-soon";
-export default function LoginPage() { return <ComingSoon title="Log in" description="Account login is not available in this preview. The demo works without an account and does not ask for a password." />; }
+import type { Metadata } from "next";
+import { AccountForm } from "@/components/account/account-form";
+export const metadata: Metadata = { title: "Log in", robots: { index: false } };
+export default function LoginPage() { return <AccountForm mode="login" />; }

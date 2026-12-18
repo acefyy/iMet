@@ -1,2 +1,2 @@
 import { AppLink } from "@/components/ui/actions";
-export default function NotFound() { return <section className="placeholder-page"><h1 className="page-heading">This page is not here.</h1><p className="muted">Head back to your people or start at the home page.</p><div className="action-row"><AppLink href="/people">Your collection</AppLink><AppLink href="/" variant="secondary">Home</AppLink></div></section>; }
+export default function NotFound() { return <section className="placeholder-page"><h1 className="page-heading">This page is not here.</h1><p className="muted">Try the fictional demo or start at the home page.</p><div className="action-row"><AppLink href="/demo/people">Open demo</AppLink><AppLink href="/" variant="secondary">Home</AppLink></div></section>; }

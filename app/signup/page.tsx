@@ -1,2 +1,4 @@
-import { ComingSoon } from "@/components/shell/coming-soon";
-export default function SignupPage() { return <ComingSoon title="Create account" description="Account setup is not available in this preview. No account or password will be created here." />; }
+import type { Metadata } from "next";
+import { AccountForm } from "@/components/account/account-form";
+export const metadata: Metadata = { title: "Create account", robots: { index: false } };
+export default function SignupPage() { return <AccountForm mode="register" />; }

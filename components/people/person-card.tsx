@@ -8,17 +8,17 @@ import { useDemo } from "@/components/demo/demo-provider";
 import { initials, type DemoPerson } from "@/lib/demo/person";
 import { matchExcerpt } from "@/lib/demo/search";
 
-export function FavoriteButton({ person }: { person: DemoPerson }) {
+export function FavoriteButton({ person, onToggle }: { person: DemoPerson; onToggle?: (id: string) => void }) {
   const { toggleFavorite } = useDemo();
-  return <AppButton variant="ghost" iconOnly className="favorite-button" leadingIcon={person.favorite ? RiStarFill : RiStarLine} aria-label={`${person.favorite ? "Unfavorite" : "Favorite"} ${person.name}`} aria-pressed={person.favorite} onClick={() => toggleFavorite(person.id)} />;
+  return <AppButton variant="ghost" iconOnly className="favorite-button" leadingIcon={person.favorite ? RiStarFill : RiStarLine} aria-label={`${person.favorite ? "Unfavorite" : "Favorite"} ${person.name}`} aria-pressed={person.favorite} onClick={() => { if (onToggle) onToggle(person.id); else toggleFavorite(person.id); }} />;
 }
 
-export function PersonCard({ person, query }: { person: DemoPerson; query: string }) {
+export function PersonCard({ person, query, basePath = "/demo/people", onToggle }: { person: DemoPerson; query: string; basePath?: string; onToggle?: (id: string) => void }) {
   const excerpt = query.trim() ? matchExcerpt(person, query) : null;
   const matchStart = excerpt?.text.indexOf(excerpt.match) ?? -1;
   return <li>
     <article className="person-card" data-color={person.color}>
-      <Link className="person-link" href={`/people/${person.id}`} aria-label={`Open ${person.name}`}>
+      <Link className="person-link" href={`${basePath}/${person.id}`} aria-label={`Open ${person.name}`}>
         <span className="badge-head" aria-hidden="true"><Image src="/brand/symbol-ink.svg" width={24} height={24} alt="" /><span className="badge-slot" /><span /></span><span className="person-initials" aria-hidden>{initials(person.name)}</span>
         <h2 className="person-name" dir="auto">{person.name}</h2>
         {person.role && <p className="person-role" dir="auto">{person.role}</p>}

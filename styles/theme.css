@@ -7,7 +7,7 @@
  *   .dark { ... }      semantic overrides (dark mode) , landed when designed
  *   @theme inline {..} re-export of semantic tokens so they become utilities
  *
- * App-specific overrides live in styles/tokens.css and follow project-resources/DESIGN.md.
+ * App-specific overrides live in styles/tokens.css.
  * --------------------------------------------------------------------------- */
 
 @theme {

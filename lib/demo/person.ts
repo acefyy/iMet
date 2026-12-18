@@ -1,38 +1,25 @@
-export const badgeColors = ["butter", "pistachio", "peach", "lavender"] as const;
-export type BadgeColor = (typeof badgeColors)[number];
+import { displayPhone as formatPhone } from "@/lib/domain/phone";
+import { badgeColors, displayDate, initials, summarizePerson, type BadgeColor, type Memory, type Person, type PersonSummary, type SortOrder, type CollectionView } from "@/lib/domain/person";
 
-export interface DemoPerson {
-  id: string;
-  name: string;
-  role: string;
-  city: string;
-  place: string;
-  introducedBy: string;
-  memory: string;
-  tags: string[];
-  phone: string | null;
-  metOn: string | null;
-  savedAt: string;
-  color: BadgeColor;
-  favorite: boolean;
-}
-
-export type SortOrder = "added" | "met" | "name";
-export type CollectionView = "all" | "favorites";
-
-export function initials(name: string): string {
-  return name.trim().split(/\s+/u).slice(0, 2).map((part) => part[0]).join("");
-}
+export { badgeColors, displayDate, initials, type BadgeColor, type Memory, type Person, type PersonSummary, type SortOrder, type CollectionView };
+export type DemoPerson = PersonSummary;
 
 export function isFictionalPhone(phone: string | null): phone is string {
-  // NANP reserves 555-0100 through 555-0199 for fictional use.
   return phone !== null && /^\+120255501\d{2}$/.test(phone);
 }
-
 export function displayPhone(phone: string): string {
-  return `+1 (202) 555-${phone.slice(-4)}`;
+  return formatPhone(phone);
 }
-
-export function displayDate(value: string): string {
-  return new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value));
+export function fromLegacyDemoPerson(value: unknown): DemoPerson {
+  if (!value || typeof value !== "object") throw new Error("Invalid saved demo person");
+  const old = value as Record<string, unknown>;
+  if (typeof old.id !== "string" || typeof old.name !== "string" || typeof old.role !== "string" || typeof old.city !== "string" || typeof old.memory !== "string" || typeof old.place !== "string" || typeof old.introducedBy !== "string" || typeof old.savedAt !== "string" || !Array.isArray(old.tags) || typeof old.color !== "string" || typeof old.favorite !== "boolean") throw new Error("Invalid saved demo person");
+  const savedAt = old.savedAt;
+  const person: Person = {
+    id: old.id, name: old.name, role: old.role, organization: "", city: old.city, phone: typeof old.phone === "string" ? old.phone : null,
+    color: old.color as BadgeColor, favorite: old.favorite, tags: old.tags as string[], savedAt,
+    updatedAt: savedAt, imageKey: null,
+    memories: [{ id: `${old.id}-first-memory`, note: old.memory, place: old.place, metOn: typeof old.metOn === "string" ? old.metOn : null, introducedBy: old.introducedBy, introducedById: null, createdAt: savedAt }],
+  };
+  return summarizePerson(person);
 }

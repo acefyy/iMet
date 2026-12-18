@@ -83,12 +83,12 @@ async function badgeImages(person: DemoPerson): Promise<BadgeImages> {
     } else {
       ctx.globalAlpha = 0.12;
       ctx.beginPath();
-      ctx.arc(512, 430, 170, 0, Math.PI * 2);
+      ctx.roundRect(margin, 180, 848, 430, 75);
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.textAlign = "center";
       ctx.font = `600 128px ${heading}`;
-      ctx.fillText(initials(person.name), 512, 366);
+      ctx.fillText(initials(person.name), 512, 331);
       ctx.textAlign = "left";
       ctx.font = `600 76px ${heading}`;
       const height = wrapText(ctx, person.name, margin, 670, 848, 84, 3);

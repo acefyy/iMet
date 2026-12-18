@@ -6,8 +6,8 @@ import { RiArrowRightUpLine, RiSearchLine } from "@remixicon/react";
 import { Input } from "@/components/base/input/input";
 import { AppButton } from "@/components/ui/actions";
 import { createDemoPeople } from "@/lib/demo/fixtures";
-import { findPeople, matchExcerpt } from "@/lib/demo/search";
-import { initials } from "@/lib/demo/person";
+import { findPeople, matchExcerpt } from "@/lib/domain/search";
+import { initials, type PersonSummary } from "@/lib/domain/person";
 
 const examples = createDemoPeople();
 
@@ -25,7 +25,7 @@ export function MemorySampler() {
     <ul className="sampler-results">{matches.slice(0, 3).map((person) => {
       const excerpt = query.trim() ? matchExcerpt(person, query) : null;
       const matchStart = excerpt?.text.indexOf(excerpt.match) ?? -1;
-      return <li key={person.id}><Link href={`/people/${person.id}`} className="sampler-person">
+      return <li key={person.id}><Link href={`/demo/people/${person.id}`} className="sampler-person">
         <span className="sampler-initials" data-color={person.color} aria-hidden>{initials(person.name)}</span>
         <div><h3>{person.name}</h3><p>{person.role || person.place}</p>{excerpt && <p className="sampler-excerpt"><strong>{excerpt.field}: </strong>{excerpt.text.slice(0, matchStart)}<mark>{excerpt.match}</mark>{excerpt.text.slice(matchStart + excerpt.match.length)}</p>}</div>
         <RiArrowRightUpLine size={20} aria-hidden />

@@ -8,14 +8,16 @@ A responsive web app for remembering people through the places, introductions, a
 
 The app currently includes:
 
-- A browser-local demo with 18 clearly fictional people.
-- Search across saved names, places, roles, tags, and memories, with highlighted match excerpts.
-- Favorites and sorting, with local persistence and a confirmed demo reset.
+- A browser-local demo with 18 clearly fictional people and a schema migration for existing saved demo data.
+- Local search across saved identity, encounter, and memory details, with highlighted match excerpts, city and tag filters, sorting, favorites, and pagination.
+- Reviewed manual capture, person edits, additional memories, deletion, and confirmed reset in demo mode.
 - A centered, interactive person badge with details on both sides and a static fallback.
+- Phone display, copy fallback, WhatsApp for valid real numbers, and vCard download without memory text.
 - Light, dark, and system appearance, local fonts, and responsive layouts.
+- Ephemera paper controls for buttons, memory notes, checkboxes, and collection pagination.
 - A web app manifest, public offline fallback, and Help and Privacy pages.
 
-Username/password accounts, cloud persistence, adding and editing people, AI extraction, and voice capture are planned. Their current destinations explain the limitation. No provider credentials are needed to run this preview, and no notes are sent to an AI service.
+Username/password account routes, owner-scoped database handlers, recovery, session controls, export, deletion, and account settings are implemented, but need a configured Neon database and Better Auth environment to verify end to end. This checkout has no live database credentials. Groq extraction and ElevenLabs voice capture are implemented behind server-side keys and durable usage caps, but have only mocked provider verification here. Private image uploads are not yet available. The manual demo does not require service credentials, and it does not send notes to an AI service.
 
 ## Run locally
 
@@ -46,10 +48,6 @@ public/               Runtime fonts, brand assets, icons, and offline shell
 styles/               Shared tokens and component styles
 utils/                Shared UI utilities
 ```
-
-The application stays at the repository root. Product specifications, design sources, the original logo kit, and the separate explainer project stay in the local, Git-ignored `project-resources/` directory. They are not included in this repository. Required runtime assets and their license notices are included under `public/`.
-
-[AGENTS.md](AGENTS.md) contains project contribution standards. Its references to planning documents apply to workspaces that also have the local resource directory. The intended release scope extends beyond the current preview described above. Generated exports, review captures, archives, caches, local agent files, and dependencies are not committed.
 
 ## Privacy and configuration
 

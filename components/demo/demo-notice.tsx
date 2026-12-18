@@ -13,7 +13,7 @@ export function DemoNotice() {
   const [message, setMessage] = useState("");
   const [isResetOpen, setIsResetOpen] = useState(false);
 
-  if (!pathname.startsWith("/people")) return null;
+  if (!pathname.startsWith("/demo/people")) return null;
 
   return <>
     <aside className="demo-announcement" aria-label="Demo announcement">

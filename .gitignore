@@ -51,7 +51,3 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
-
-# Local product documents, design sources, and supporting projects
-/project-resources/
-/.project-resources/

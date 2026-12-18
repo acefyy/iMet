@@ -1,4 +1,4 @@
-/* Hallmark v2.0.0 | iMet brand tokens | locked DESIGN.md | light and dark appearances */
+/* iMet brand tokens for light and dark appearances. */
 
 @theme inline {
   --font-sans: var(--font-geist);
@@ -39,6 +39,10 @@
   --imet-control-edge: #cbc8bb;
   --imet-action-edge: #c2a12e;
   --imet-paper-back: #e5e3da;
+  --imet-note-paper: #fff1a6;
+  --imet-note-paper-deep: #f7dd77;
+  --imet-note-ink: #191919;
+  --imet-note-edge: #dfc45d;
   --imet-clear: transparent;
   --font-body: var(--font-geist), "Noto Sans Arabic", Arial, sans-serif;
   --font-display: var(--font-bricolage), sans-serif;
@@ -65,6 +69,9 @@
   --imet-overlay: rgb(0 0 0 / 65%);
   --imet-control-edge: #10120e;
   --imet-paper-back: #30342c;
+  --imet-note-paper: #f2de91;
+  --imet-note-paper-deep: #d1b95f;
+  --imet-note-edge: #bca757;
   --elevation-control: 0 3px 0 var(--imet-control-edge), 1px 5px 8px rgb(0 0 0 / 18%);
   --elevation-paper: 0 1px 0 rgb(247 246 242 / 5%), 2px 8px 16px rgb(0 0 0 / 16%);
   --elevation-note: 1px 3px 4px rgb(0 0 0 / 18%), 3px 9px 18px rgb(0 0 0 / 18%);

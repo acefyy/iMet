@@ -2,7 +2,7 @@
 // Official TS default, commit 3329f3bde763a37a2a89b24598e9f50fa0d4de3d.
 // Source: https://github.com/DavidHDev/react-bits/blob/3329f3bde763a37a2a89b24598e9f50fa0d4de3d/src/ts-default/Components/Lanyard/Lanyard.tsx
 // License: /lanyard/license-ZAInjO/LICENSE.txt
-// iMet additions expose flip and renderer lifecycle callbacks; physics is unchanged.
+// iMet additions expose flip and renderer lifecycle callbacks and viewport rendering.
 'use client';
 
 import { useEffect, useRef } from 'react';
@@ -960,7 +960,7 @@ const Lanyard = ({
     const canvas = renderer.domElement;
     canvas.className = 'lanyard-canvas';
     canvas.setAttribute('aria-hidden', 'true');
-    container.appendChild(canvas);
+    document.body.appendChild(canvas);
 
     const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const scene = new THREE.Scene();
@@ -1105,6 +1105,7 @@ const Lanyard = ({
       const minimumWidth = layout.width / 0.72;
       if (viewHeight * aspect < minimumWidth) viewHeight = minimumWidth / aspect;
       const viewWidth = viewHeight * aspect;
+      camera.clearViewOffset();
       camera.aspect = aspect;
       camera.position.set(0, 0, viewHeight / 2 / Math.tan((FOV * Math.PI) / 360));
       camera.lookAt(0, 0, 0);
@@ -1283,7 +1284,14 @@ const Lanyard = ({
       clampGroup.position.copy(hang);
     };
 
+    // Extend the stage's projection across the viewport without changing badge scale.
+    const frameViewport = () => {
+      const rect = container.getBoundingClientRect();
+      camera.setViewOffset(view.width, view.height, -rect.left, -rect.top, window.innerWidth, window.innerHeight);
+    };
+
     const render = () => {
+      frameViewport();
       cardGroup.position.copy(sim.body.position);
       cardGroup.quaternion.copy(sim.body.quaternion);
       updateBand();
@@ -1360,8 +1368,15 @@ const Lanyard = ({
       return hits[0] || null;
     };
 
+    let previousCursor: string | null = null;
     const setCursor = (value: string) => {
-      if (canvas.style.cursor !== value) canvas.style.cursor = value;
+      if (value) {
+        if (previousCursor === null) previousCursor = document.documentElement.style.cursor;
+        document.documentElement.style.cursor = value;
+      } else if (previousCursor !== null) {
+        document.documentElement.style.cursor = previousCursor;
+        previousCursor = null;
+      }
     };
 
     const flip = (point: THREE.Vector3) => {
@@ -1399,6 +1414,7 @@ const Lanyard = ({
       canvas.setPointerCapture?.(event.pointerId);
       setCursor('grabbing');
       event.preventDefault();
+      event.stopPropagation();
       start();
     };
 
@@ -1432,21 +1448,27 @@ const Lanyard = ({
       if (pickCard()) event.preventDefault();
     };
 
-    canvas.addEventListener('pointerdown', onPointerDown);
-    canvas.addEventListener('pointermove', onPointerMove);
-    canvas.addEventListener('pointerup', onPointerUp);
-    canvas.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     canvas.addEventListener('lostpointercapture', onPointerUp);
-    canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+    window.addEventListener('touchstart', onTouchStart, { passive: false, capture: true });
 
     const resize = () => {
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(view.width, view.height, false);
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
       apply();
       render();
     };
+
+    const onScroll = () => {
+      if (alive) render();
+    };
+    window.addEventListener('resize', resize);
+    window.addEventListener('scroll', onScroll, true);
 
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(container);
@@ -1478,12 +1500,15 @@ const Lanyard = ({
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
-      canvas.removeEventListener('pointerdown', onPointerDown);
-      canvas.removeEventListener('pointermove', onPointerMove);
-      canvas.removeEventListener('pointerup', onPointerUp);
-      canvas.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       canvas.removeEventListener('lostpointercapture', onPointerUp);
-      canvas.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchstart', onTouchStart, true);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('scroll', onScroll, true);
+      setCursor('');
       [bodyMesh, frontMesh, backMesh, ring, clampMesh, eyelet, band].forEach(mesh => mesh.geometry?.dispose());
       [frontMaterial, backMaterial, edgeMaterial, metalMaterial, bandMaterial].forEach(material => material.dispose());
       [frontTexture, backTexture, strapTexture, grain, weave].forEach(texture => texture.dispose());

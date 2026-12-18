@@ -1,139 +1,225 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { gsap } from "gsap";
 import { useDemo } from "@/components/demo/demo-provider";
+import { createMarkerTimeline, MARKER_PATH, resetMarker } from "./marker-transition";
 import "./page-transition.css";
 
 type Navigate = (href: string, options?: { replace?: boolean; scroll?: boolean }) => void;
-const NavigationContext = createContext<Navigate | null>(null);
-const DURATION = 850;
 
-function markerPath(width: number, height: number) {
-  const strokeWidth = Math.min(width, height) * 0.22;
-  const spacing = strokeWidth * 0.68;
-  const radius = Math.hypot(width / 2, height / 2) + spacing;
-  const turns = radius / spacing;
-  const steps = Math.ceil(turns * 28);
-  const points = Array.from({ length: steps + 1 }, (_, step) => {
-    const progress = step / steps;
-    const angle = -Math.PI * 0.75 + progress * turns * Math.PI * 2;
-    const drift = spacing * 0.07 * Math.sin(angle * 3 + 0.8) * Math.sin(Math.PI * progress);
-    const ring = Math.max(0, radius - progress * radius + drift);
-    return {
-      x: width / 2 + Math.cos(angle) * ring,
-      y: height / 2 + Math.sin(angle) * ring,
+const NavigationContext = createContext<Navigate | null>(null);
+const ROUTE_TIMEOUT_MS = 5000;
+const SAFETY_TIMEOUT_MS = 8000;
+
+function nextPaint(signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    let frame = 0;
+    let remaining = 2;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", finish);
+      resolve();
     };
+    const tick = () => {
+      if (--remaining <= 0 || signal.aborted) finish();
+      else frame = requestAnimationFrame(tick);
+    };
+    signal.addEventListener("abort", finish, { once: true });
+    if (signal.aborted) finish();
+    else {
+      frame = requestAnimationFrame(tick);
+      timeout = setTimeout(finish, 150);
+    }
   });
-  const [first] = points;
-  const commands = [`M ${first.x.toFixed(2)} ${first.y.toFixed(2)}`];
-  for (let index = 1; index < points.length - 1; index++) {
-    const point = points[index];
-    const next = points[index + 1];
-    commands.push(`Q ${point.x.toFixed(2)} ${point.y.toFixed(2)} ${((point.x + next.x) / 2).toFixed(2)} ${((point.y + next.y) / 2).toFixed(2)}`);
-  }
-  const last = points[points.length - 1];
-  commands.push(`L ${last.x.toFixed(2)} ${last.y.toFixed(2)}`);
-  return { path: commands.join(" "), strokeWidth };
 }
 
 export function PageTransition({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { status } = useDemo();
-  const routeCommitted = useRef(false);
   const overlay = useRef<HTMLDivElement>(null);
-  const stroke = useRef<SVGPathElement>(null);
-  const eraser = useRef<SVGPathElement>(null);
-  const maskId = `marker-erase-${useId().replace(/:/g, "")}`;
+  const shape = useRef<SVGPathElement>(null);
   const currentPath = useRef(pathname);
+  const routeCommitted = useRef(false);
+  const contentReady = useRef(false);
   const running = useRef(false);
+  const mounted = useRef(false);
   const committed = useRef<(() => void) | null>(null);
-  const animation = useRef<Animation | null>(null);
-  const [geometry, setGeometry] = useState(() => ({ width: 1440, height: 900, ...markerPath(1440, 900) }));
-
-  useEffect(() => {
-    const resize = () => setGeometry({ width: window.innerWidth, height: window.innerHeight, ...markerPath(window.innerWidth, window.innerHeight) });
-    resize();
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
+  const activeRun = useRef<AbortController | null>(null);
+  const queuedNavigation = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (currentPath.current !== pathname) {
       currentPath.current = pathname;
       routeCommitted.current = true;
     }
-    if (routeCommitted.current && (!pathname.startsWith("/people") || status !== "loading")) {
+    contentReady.current = !(pathname.startsWith("/people") || pathname.startsWith("/demo/people")) || status !== "loading";
+    if (routeCommitted.current && contentReady.current) {
       committed.current?.();
     }
   }, [pathname, status]);
 
-  useEffect(() => () => { animation.current?.cancel(); committed.current?.(); }, []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      queuedNavigation.current = null;
+      activeRun.current?.abort();
+      committed.current?.();
+    };
+  }, []);
 
   const run = useCallback(async (change: () => void, history = false) => {
-    if (running.current || !overlay.current || !stroke.current || !eraser.current) return;
+    if (running.current) return;
+    const layer = overlay.current;
+    const path = shape.current;
+    if (!layer || !path) {
+      change();
+      return;
+    }
     running.current = true;
     routeCommitted.current = false;
-    const layer = overlay.current;
-    const line = stroke.current;
-    const rubber = eraser.current;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const target = reduced ? layer : line;
-    const hidden = reduced ? { opacity: 0 } : { strokeDashoffset: "1" };
-    const covered = reduced ? { opacity: 1 } : { strokeDashoffset: "0" };
-    let coverAnimation: Animation | undefined;
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const ready = new Promise<void>((resolve) => {
-      committed.current = resolve;
-      timeout = setTimeout(resolve, 5000);
-    });
+    delete layer.dataset.initial;
+    const controller = new AbortController();
+    const { signal } = controller;
+    activeRun.current = controller;
+    let timeline: gsap.core.Timeline | undefined;
+    let routeTimeout: ReturnType<typeof setTimeout> | undefined;
+    let changed = history;
+    let resolveReady: () => void = () => {};
+    const ready = new Promise<void>((resolve) => { resolveReady = resolve; });
+    committed.current = resolveReady;
+    signal.addEventListener("abort", resolveReady, { once: true });
+    const safetyTimeout = setTimeout(() => controller.abort(), SAFETY_TIMEOUT_MS);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "paused";
     layer.dataset.active = "true";
     layer.dataset.reduced = String(reduced);
+    layer.dataset.phase = "leave";
+
+    const changeOnce = () => {
+      if (changed) return;
+      changed = true;
+      change();
+    };
+    const revealAfterCommit = async () => {
+      try {
+        layer.dataset.phase = "covered";
+        // Install the waiter before push/replace, which can commit synchronously.
+        routeTimeout = setTimeout(resolveReady, ROUTE_TIMEOUT_MS);
+        changeOnce();
+        await ready;
+        clearTimeout(routeTimeout);
+        if (signal.aborted) return;
+        await nextPaint(signal);
+        if (signal.aborted) return;
+        layer.dataset.phase = "enter";
+        timeline?.resume();
+      } catch (error) {
+        console.error("Page transition navigation failed.", error);
+        controller.abort();
+      }
+    };
+
     try {
-      coverAnimation = target.animate([hidden, covered], { duration: reduced ? 90 : DURATION, easing: "linear", fill: "forwards" });
-      animation.current = coverAnimation;
-      if (history) change();
-      await coverAnimation.finished;
-      if (!history) change();
-      await ready;
-      // Keep the marker painted while a second stroke erases the same route.
-      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      animation.current = reduced
-        ? layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, fill: "forwards" })
-        : rubber.animate([{ strokeDashoffset: "1" }, { strokeDashoffset: "0" }], { duration: DURATION, easing: "linear", fill: "forwards" });
-      await animation.current.finished;
-    } catch {
-      // Cancellation must always leave navigation and the page usable.
+      const onCovered = () => { void revealAfterCommit(); };
+      if (reduced) {
+        timeline = gsap.timeline({ paused: true })
+          .fromTo(layer, { opacity: 0 }, { opacity: 1, duration: 0.09, ease: "none" })
+          .addLabel("covered").addPause("covered", onCovered)
+          .to(layer, { opacity: 0, duration: 0.09, ease: "none" });
+      } else {
+        timeline = createMarkerTimeline(path, onCovered).timeline;
+      }
+      const animation = timeline;
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          signal.removeEventListener("abort", onAbort);
+          resolve();
+        };
+        const onAbort = () => {
+          animation.kill();
+          resolveReady();
+          finish();
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
+        animation.eventCallback("onComplete", finish);
+        if (signal.aborted) onAbort();
+        else animation.play();
+      });
+    } catch (error) {
+      console.error("Page transition failed; continuing navigation.", error);
     } finally {
-      clearTimeout(timeout);
+      clearTimeout(safetyTimeout);
+      clearTimeout(routeTimeout);
+      timeline?.kill();
+      signal.removeEventListener("abort", resolveReady);
+      resolveReady();
+      delete layer.dataset.initial;
       committed.current = null;
-      animation.current?.cancel();
-      coverAnimation?.cancel();
-      rubber.getAnimations().forEach((entry) => entry.cancel());
-      animation.current = null;
+      activeRun.current = null;
+      gsap.set(layer, { clearProps: "opacity" });
       delete layer.dataset.active;
+      delete layer.dataset.reduced;
+      delete layer.dataset.phase;
+      resetMarker(path);
       running.current = false;
+      if (mounted.current) {
+        // A stalled animation must not swallow the requested navigation.
+        if (signal.reason !== "history") changeOnce();
+        const queued = queuedNavigation.current;
+        queuedNavigation.current = null;
+        queued?.();
+      }
     }
   }, []);
 
+  useEffect(() => {
+    const layer = overlay.current;
+    if (!layer) return;
+    // CSS starts the refresh reveal before hydration. Only retire its state;
+    // never restart it when React mounts or replays effects in Strict Mode.
+    const finish = () => { delete layer.dataset.initial; };
+    const animations = layer.getAnimations({ subtree: true });
+    let cancelled = false;
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+      if (!cancelled) finish();
+    });
+    const timeout = setTimeout(finish, 1000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, []);
+
   const navigate = useCallback<Navigate>((href, options) => {
+    if (running.current) {
+      queuedNavigation.current = () => navigate(href, options);
+      return;
+    }
     const destination = new URL(href, window.location.href);
-    if (destination.origin !== window.location.origin || destination.pathname === currentPath.current) {
+    const change = () => {
       if (options?.replace) router.replace(href, options);
       else router.push(href, options);
+    };
+    if (destination.origin !== window.location.origin || destination.pathname === currentPath.current) {
+      change();
       return;
     }
     router.prefetch(href);
-    void run(() => {
-      if (options?.replace) router.replace(href, options);
-      else router.push(href, options);
-    });
+    void run(change);
   }, [router, run]);
 
   useEffect(() => {
     const onPopState = () => {
-      if (window.location.pathname !== currentPath.current) void run(() => {}, true);
+      // App Router owns native history commits; only push/replace can be held
+      // until coverage. Cancel an older run when history interrupts it.
+      queuedNavigation.current = null;
+      if (running.current) activeRun.current?.abort("history");
+      else if (window.location.pathname !== currentPath.current) void run(() => {}, true);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -141,17 +227,9 @@ export function PageTransition({ children }: { children: ReactNode }) {
 
   return <NavigationContext.Provider value={navigate}>
     {children}
-    <div ref={overlay} className="page-transition" aria-hidden="true">
-      <svg viewBox={`0 0 ${geometry.width} ${geometry.height}`} focusable="false">
-        <defs>
-          <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={geometry.width} height={geometry.height}>
-            <rect width="100%" height="100%" fill="white" />
-            <path ref={eraser} className="marker-eraser" d={geometry.path} pathLength="1" strokeWidth={geometry.strokeWidth * 1.15} />
-          </mask>
-        </defs>
-        <g mask={`url(#${maskId})`}>
-          <path ref={stroke} className="marker-stroke" d={geometry.path} pathLength="1" strokeWidth={geometry.strokeWidth} />
-        </g>
+    <div ref={overlay} className="page-transition" data-initial="true" aria-hidden="true">
+      <svg className="transition__svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" focusable="false">
+        <path ref={shape} className="transition__shape" d={MARKER_PATH} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" fill="none" />
       </svg>
     </div>
   </NavigationContext.Provider>;

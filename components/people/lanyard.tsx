@@ -31,10 +31,11 @@ export function BadgeLanyard({ person, compact = false, className }: BadgeLanyar
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(media.matches);
+    const update = () => setReducedMotion(media.matches || document.documentElement.dataset.motion === "paused");
     update();
     media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
+    window.addEventListener("imet:motion-change", update);
+    return () => { media.removeEventListener("change", update); window.removeEventListener("imet:motion-change", update); };
   }, []);
 
   const animate = !reducedMotion && !failed;

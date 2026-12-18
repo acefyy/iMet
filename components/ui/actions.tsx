@@ -1,13 +1,21 @@
 import Link from "@/components/shell/navigation-link";
-import { Button, buttonStyles, type ButtonProps, type ButtonLinkProps } from "@/components/base/buttons/button";
+import type { ButtonLinkProps, ButtonProps } from "@/components/base/buttons/button";
+import { Button } from "@/components/ephemera/button";
+import { directionalIconClass } from "@/utils/directional-icon";
 import { cx } from "@/utils/cx";
 
-export function AppButton({ className, variant = "primary", ...props }: ButtonProps) {
-  return <Button {...props} variant={variant} data-variant={variant} className={cx("imet-button", props.iconOnly && "imet-icon-button", className)} />;
+const variants = { primary: "ink", secondary: "paper", ghost: "ghost", danger: "danger" } as const;
+
+export function AppButton({ className, variant = "primary", leadingIcon: Leading, trailingIcon: Trailing, children, size = "medium", iconOnly, ...props }: ButtonProps) {
+  return <Button {...props} variant={variants[variant]} size={iconOnly ? "icon" : size === "medium" ? "md" : "sm"} data-variant={variant} className={cx("imet-button", iconOnly && "imet-icon-button", className)}>
+    {Leading && <Leading className={directionalIconClass(Leading)} aria-hidden />}
+    {!iconOnly && children}
+    {!iconOnly && Trailing && <Trailing className={directionalIconClass(Trailing)} aria-hidden />}
+  </Button>;
 }
 
 export function AppLink({ children, className, variant = "primary", leadingIcon: Leading, trailingIcon: Trailing, href = "/", ...props }: Omit<ButtonLinkProps, "ref" | "iconOnly" | "size">) {
-  return <Link {...props} href={href} data-variant={variant} className={cx(buttonStyles.base, buttonStyles.size.medium, buttonStyles.variant[variant], "imet-button", className)}>
-    {Leading && <Leading aria-hidden />}{children}{Trailing && <Trailing aria-hidden />}
+  return <Link {...props} href={href} data-variant={variant} className={cx("ephemera-button", `ephemera-button--${variants[variant]}`, "ephemera-button--md", "imet-button", className)}>
+    {Leading && <Leading className={directionalIconClass(Leading)} aria-hidden />}{children}{Trailing && <Trailing className={directionalIconClass(Trailing)} aria-hidden />}
   </Link>;
 }

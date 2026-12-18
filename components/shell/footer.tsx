@@ -8,7 +8,7 @@ export function Footer() {
       <div className="footer-top">
         <p className="footer-sentence">Good conversations.<br />Something to remember.</p>
         <nav className="footer-links" aria-label="Footer">
-          <Link href="/people">Explore the demo<RiArrowRightUpLine size={18} aria-hidden /></Link>
+          <Link href="/demo/people">Explore the demo<RiArrowRightUpLine size={18} aria-hidden /></Link>
           <Link href="/privacy">Privacy<RiArrowRightUpLine size={18} aria-hidden /></Link>
           <Link href="/help">Help<RiArrowRightUpLine size={18} aria-hidden /></Link>
         </nav>

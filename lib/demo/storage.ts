@@ -1,35 +1,59 @@
-import { badgeColors, isFictionalPhone, type DemoPerson } from "@/lib/demo/person";
+import { badgeColors, type DemoPerson } from "@/lib/demo/person";
+import { fromLegacyDemoPerson } from "@/lib/demo/person";
 
 export const DEMO_STORAGE_KEY = "imet:demo:v1";
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
+const personIdPattern = /^(?:[a-z0-9-]{1,100}|[0-9a-f]{8}-[0-9a-f-]{27})$/i;
 
+function isMemory(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const memory = value as Record<string, unknown>;
+  return typeof memory.id === "string" && memory.id.length <= 100
+    && typeof memory.note === "string" && memory.note.length <= 4000
+    && typeof memory.place === "string" && memory.place.length <= 160
+    && (memory.metOn === null || (typeof memory.metOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(memory.metOn) && Number.isFinite(Date.parse(memory.metOn))))
+    && typeof memory.introducedBy === "string" && memory.introducedBy.length <= 160
+    && (memory.introducedById === null || typeof memory.introducedById === "string")
+    && typeof memory.createdAt === "string" && Number.isFinite(Date.parse(memory.createdAt));
+}
 function isPerson(value: unknown): value is DemoPerson {
   if (!value || typeof value !== "object") return false;
-  const p = value as Record<string, unknown>;
-  const strings = ["id", "name", "role", "city", "place", "introducedBy", "memory", "savedAt"];
-  return strings.every((key) => typeof p[key] === "string" && p[key].length <= 4000)
-    && typeof p.id === "string" && /^[a-z0-9-]{1,100}$/.test(p.id)
-    && typeof p.name === "string" && p.name.trim().length > 0 && p.name.length <= 100
-    && typeof p.savedAt === "string" && Number.isFinite(Date.parse(p.savedAt))
-    && (p.metOn === null || (typeof p.metOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.metOn) && Number.isFinite(Date.parse(p.metOn))))
-    && (p.phone === null || (typeof p.phone === "string" && isFictionalPhone(p.phone)))
-    && typeof p.favorite === "boolean"
-    && badgeColors.some((color) => color === p.color)
-    && Array.isArray(p.tags) && p.tags.length <= 8 && p.tags.every((tag) => typeof tag === "string" && tag.length <= 32);
+  const person = value as Record<string, unknown>;
+  const bounded = (field: unknown, max: number) => typeof field === "string" && field.length <= max;
+  return bounded(person.id, 100) && personIdPattern.test(person.id as string)
+    && bounded(person.name, 100) && (person.name as string).trim().length > 0
+    && bounded(person.role, 120) && bounded(person.organization, 120) && bounded(person.city, 80)
+    && (person.phone === null || (typeof person.phone === "string" && /^\+[1-9]\d{7,14}$/.test(person.phone)))
+    && badgeColors.some((color) => color === person.color) && typeof person.favorite === "boolean"
+    && Array.isArray(person.tags) && person.tags.length <= 8 && person.tags.every((tag) => bounded(tag, 32))
+    && bounded(person.savedAt, 40) && Number.isFinite(Date.parse(person.savedAt as string))
+    && bounded(person.updatedAt, 40) && Number.isFinite(Date.parse(person.updatedAt as string))
+    && (person.imageKey === null || bounded(person.imageKey, 500))
+    && Array.isArray(person.memories) && person.memories.length <= 500 && person.memories.every(isMemory);
+}
+function isCollection(data: unknown): data is { version: number; people: unknown[] } {
+  return Boolean(data && typeof data === "object" && "version" in data && "people" in data && Array.isArray(data.people));
+}
+function normalizePerson(person: DemoPerson): DemoPerson {
+  const memories = [...person.memories].sort((a, b) => (b.metOn ?? "").localeCompare(a.metOn ?? "") || b.createdAt.localeCompare(a.createdAt));
+  const latest = memories[0];
+  return { ...person, memories, memory: latest?.note ?? "", place: latest?.place ?? "", metOn: latest?.metOn ?? null, introducedBy: latest?.introducedBy ?? "" };
 }
 
 export function readDemo(): DemoPerson[] | null {
   const raw = window.localStorage.getItem(DEMO_STORAGE_KEY);
   if (raw === null) return null;
   const data: unknown = JSON.parse(raw);
-  if (!data || typeof data !== "object" || !("version" in data) || !("people" in data)
-    || data.version !== SCHEMA_VERSION || !Array.isArray(data.people) || data.people.length > 100
-    || !data.people.every(isPerson) || new Set(data.people.map((p) => p.id)).size !== data.people.length) {
-    throw new Error("Invalid demo data");
+  if (!isCollection(data) || data.people.length > 100) throw new Error("Invalid demo data");
+  if (data.version === 1) {
+    const migrated = data.people.map(fromLegacyDemoPerson);
+    if (!migrated.every(isPerson) || new Set(migrated.map((person) => person.id)).size !== migrated.length) throw new Error("Invalid saved demo data");
+    writeDemo(migrated);
+    return migrated;
   }
-  return data.people;
+  if (data.version !== SCHEMA_VERSION || !data.people.every(isPerson) || new Set(data.people.map((person) => (person as DemoPerson).id)).size !== data.people.length) throw new Error("Invalid demo data");
+  return data.people.map((person) => normalizePerson(person as DemoPerson));
 }
-
 export function writeDemo(people: DemoPerson[]): void {
   window.localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, people }));
 }

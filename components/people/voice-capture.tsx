@@ -1,0 +1,277 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { RiDeleteBinLine, RiMicLine, RiStopCircleLine } from "@remixicon/react";
+import { AppButton } from "@/components/ui/actions";
+
+export const MAX_RECORDING_SECONDS = 60;
+export const MAX_RECORDING_BYTES = 7_500_000;
+const RECORDING_MIME_TYPES = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/webm"];
+const extensionByType: Record<string, string> = {
+  "audio/mp4": "mp4",
+  "audio/ogg": "ogg",
+  "audio/webm": "webm",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+};
+
+export function formatRecordingTime(seconds: number) {
+  const safeSeconds = Number.isFinite(seconds) ? Math.min(MAX_RECORDING_SECONDS, Math.max(0, Math.floor(seconds))) : 0;
+  return `${String(Math.floor(safeSeconds / 60)).padStart(2, "0")}:${String(safeSeconds % 60).padStart(2, "0")}`;
+}
+
+type VoiceCaptureProps = {
+  onTranscriptChange: (transcript: string) => void;
+};
+
+export function VoiceCapture({ onTranscriptChange }: VoiceCaptureProps) {
+  const [recording, setRecording] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [recordingBlob, setRecordingBlob] = useState<Blob | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [transcript, setTranscript] = useState("");
+  const [error, setError] = useState("");
+  const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const recordedBytesRef = useRef(0);
+  const startedAtRef = useRef(0);
+  const discardResultRef = useRef(false);
+  const mountedRef = useRef(true);
+  const requestingPermissionRef = useRef(false);
+  const transcriptionRequestRef = useRef<AbortController | null>(null);
+
+  const releaseMicrophone = useCallback(() => {
+    for (const track of streamRef.current?.getTracks() ?? []) track.stop();
+    streamRef.current = null;
+  }, []);
+
+  const stopRecording = useCallback((discardResult = false) => {
+    if (discardResult) discardResultRef.current = true;
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
+    }
+    releaseMicrophone();
+    setRecording(false);
+  }, [releaseMicrophone]);
+
+  useEffect(() => {
+    if (!recordingBlob) return;
+    const url = URL.createObjectURL(recordingBlob);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [recordingBlob]);
+
+  useEffect(() => {
+    if (!recording) return;
+    const updateElapsed = () => setElapsedSeconds(Math.min(MAX_RECORDING_SECONDS, Math.floor((Date.now() - startedAtRef.current) / 1000)));
+    const interval = window.setInterval(updateElapsed, 200);
+    const limit = window.setTimeout(() => stopRecording(), MAX_RECORDING_SECONDS * 1000);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(limit);
+    };
+  }, [recording, stopRecording]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        discardResultRef.current = true;
+        recorder.ondataavailable = null;
+        recorder.onstop = null;
+        recorder.onerror = null;
+        try { recorder.stop(); } catch { /* The stream is still released below. */ }
+      }
+      releaseMicrophone();
+      transcriptionRequestRef.current?.abort();
+    };
+  }, [releaseMicrophone]);
+
+  async function startRecording() {
+    if (requestingPermissionRef.current) return;
+    setError("");
+    if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setError("This browser cannot record audio here. You can type your note instead.");
+      return;
+    }
+
+    requestingPermissionRef.current = true;
+    setStarting(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
+      streamRef.current = stream;
+      const mimeType = RECORDING_MIME_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      chunksRef.current = [];
+      recordedBytesRef.current = 0;
+      discardResultRef.current = false;
+      recorder.ondataavailable = (event) => {
+        if (!event.data.size) return;
+        recordedBytesRef.current += event.data.size;
+        if (recordedBytesRef.current > MAX_RECORDING_BYTES) {
+          setError("That recording is too large to transcribe. Make a shorter recording or type your note instead.");
+          stopRecording(true);
+          return;
+        }
+        chunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        setError("The recording stopped unexpectedly. Check your microphone and try again.");
+        stopRecording(true);
+      };
+      recorder.onstop = () => {
+        releaseMicrophone();
+        setRecording(false);
+        if (discardResultRef.current) {
+          discardResultRef.current = false;
+          chunksRef.current = [];
+          return;
+        }
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || chunksRef.current[0]?.type });
+        chunksRef.current = [];
+        if (!blob.size) {
+          setError("No audio was captured. Check your microphone and try again.");
+          return;
+        }
+        if (blob.size > MAX_RECORDING_BYTES) {
+          setError("That recording is too large to transcribe. Make a shorter recording or type your note instead.");
+          return;
+        }
+        setRecordingBlob(blob);
+        setError("");
+      };
+
+      recorder.start(250);
+      startedAtRef.current = Date.now();
+      setElapsedSeconds(0);
+      setRecording(true);
+    } catch {
+      releaseMicrophone();
+      if (mountedRef.current) {
+        setRecording(false);
+        setError("Microphone access was not granted. Check your browser permission and try again, or type your note instead.");
+      }
+    } finally {
+      requestingPermissionRef.current = false;
+      if (mountedRef.current) setStarting(false);
+    }
+  }
+
+  function discardRecording() {
+    transcriptionRequestRef.current?.abort();
+    transcriptionRequestRef.current = null;
+    setTranscribing(false);
+    if (recording) stopRecording(true);
+    setRecordingBlob(null);
+    setElapsedSeconds(0);
+    setError("");
+  }
+
+  async function transcribeRecording() {
+    if (!recordingBlob || transcribing) return;
+    const mediaType = recordingBlob.type.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+    const extension = extensionByType[mediaType];
+    if (!extension) {
+      setError("This browser made a recording in an unsupported format. Try another browser or type your note instead.");
+      return;
+    }
+
+    const controller = new AbortController();
+    transcriptionRequestRef.current = controller;
+    setTranscribing(true);
+    setError("");
+    const form = new FormData();
+    form.set("audio", new File([recordingBlob], `recording.${extension}`, { type: mediaType }));
+
+    try {
+      const response = await fetch("/api/voice/transcribe", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        body: form,
+        signal: controller.signal,
+      });
+      const result: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = result && typeof result === "object" && "error" in result && typeof result.error === "string"
+          ? result.error
+          : "The recording could not be transcribed. Your audio is still here. Try again or type your note instead.";
+        throw new Error(message);
+      }
+      const value = result && typeof result === "object" && "transcript" in result ? result.transcript : undefined;
+      if (typeof value !== "string" || !value.trim()) throw new Error("No transcript was returned. Try again or type your note instead.");
+      setTranscript(value);
+      onTranscriptChange(value);
+    } catch (failure) {
+      if (!controller.signal.aborted) {
+        setError(failure instanceof Error ? failure.message : "The recording could not be transcribed. Your audio is still here. Try again or type your note instead.");
+      }
+    } finally {
+      if (transcriptionRequestRef.current === controller) {
+        transcriptionRequestRef.current = null;
+        setTranscribing(false);
+      }
+    }
+  }
+
+  function updateTranscript(value: string) {
+    setTranscript(value);
+    onTranscriptChange(value);
+  }
+
+  return <section className="form-stack" aria-labelledby="voice-capture-title">
+    <div>
+      <span className="paper-label">A note in your own words</span>
+      <h2 id="voice-capture-title" className="page-heading" style={{ marginTop: 16 }}>Say what you want to remember.</h2>
+      <p className="form-hint">Your microphone starts only when you choose to record. The recording is sent to ElevenLabs when you request a transcript. iMet does not add the audio to your saved people.</p>
+      <p className="form-hint">Record up to 60 seconds. Each transcription reserves 60 seconds from the configured daily voice limit.</p>
+    </div>
+
+    {recording && <div className="recording-state" data-recording="true">
+      <span className="recording-dot" aria-hidden="true" />
+      <span role="timer" aria-label={`Recording time ${formatRecordingTime(elapsedSeconds)}`}>{formatRecordingTime(elapsedSeconds)} / 01:00</span>
+    </div>}
+
+    {starting && <p className="form-hint" role="status">Waiting for microphone permission. You can allow or block access in your browser.</p>}
+
+    {!starting && !recording && !recordingBlob && <AppButton type="button" leadingIcon={RiMicLine} disabled={transcribing} onClick={() => void startRecording()}>
+      Start recording
+    </AppButton>}
+
+    {recording && <AppButton type="button" variant="danger" leadingIcon={RiStopCircleLine} onClick={() => stopRecording()}>
+      Stop recording
+    </AppButton>}
+
+    {recordingBlob && <div className="form-stack">
+      {previewUrl && <audio controls preload="metadata" src={previewUrl} aria-label="Recording preview" />}
+      <div className="detail-actions">
+        <AppButton type="button" leadingIcon={RiMicLine} disabled={transcribing} onClick={() => void transcribeRecording()}>
+          {transcribing ? "Transcribing…" : transcript ? "Try transcription again" : "Transcribe recording"}
+        </AppButton>
+        <AppButton type="button" variant="secondary" leadingIcon={RiDeleteBinLine} onClick={discardRecording}>
+          Discard recording
+        </AppButton>
+      </div>
+    </div>}
+
+    {transcript && <div>
+      <label className="form-label" htmlFor="voice-transcript">Review and edit your transcript</label>
+      <textarea id="voice-transcript" className="form-textarea" dir="auto" maxLength={4000} value={transcript} onChange={(event) => updateTranscript(event.target.value)} />
+      <p className="form-hint">{transcript.length}/4000 characters. Check names and details before using this note.</p>
+    </div>}
+
+    {transcribing && <p className="form-hint" role="status">Transcribing your recording. Your audio is still on this page.</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </section>;
+}
