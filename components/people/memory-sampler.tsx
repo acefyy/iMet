@@ -18,10 +18,10 @@ export function MemorySampler() {
   return <div className="memory-sampler">
     <div className="sampler-tab">A detail you remember</div>
     <div className="sampler-search">
-      <Input label="Try a fictional memory" value={query} onChange={setQuery} placeholder="A name, a place, a conversation…" maxLength={200} leadingIcon={RiSearchLine} className="imet-field" fieldClassName="imet-input-shell" />
+      <Input label="Try a memory" value={query} onChange={setQuery} placeholder="A name, a place, a conversation…" maxLength={200} leadingIcon={RiSearchLine} className="imet-field" fieldClassName="imet-input-shell" />
       <div className="search-examples">{["Shopify", "F-9 Park", "blue backpack"].map((example) => <AppButton key={example} variant="secondary" className="example-label" aria-pressed={query === example} onClick={() => setQuery(example)}>{example}</AppButton>)}</div>
     </div>
-    <p className="sampler-count" role="status">{matches.length ? `${matches.length} ${matches.length === 1 ? "person" : "people"} found in the fictional collection` : "No match yet. Try a name or a shorter detail."}</p>
+    <p className="sampler-count" role="status">{matches.length ? `${matches.length} ${matches.length === 1 ? "person" : "people"} found` : "No match yet. Try a name or a shorter detail."}</p>
     <ul className="sampler-results">{matches.slice(0, 3).map((person) => {
       const excerpt = query.trim() ? matchExcerpt(person, query) : null;
       const matchStart = excerpt?.text.indexOf(excerpt.match) ?? -1;

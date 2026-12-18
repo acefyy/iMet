@@ -5,6 +5,7 @@ import { ThemeIcons } from "@/components/shell/theme-icons";
 import { Providers } from "@/components/shell/providers";
 import { Header } from "@/components/shell/header";
 import { ConnectionStatus } from "@/components/shell/connection-status";
+import { DemoNotice } from "@/components/demo/demo-notice";
 import "@/styles/globals.css";
 
 const geist = localFont({ src: "../public/fonts/geist-variable.ttf", variable: "--font-geist", weight: "100 900", display: "swap" });
@@ -38,7 +39,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <body><Providers>
       <ThemeIcons />
       <a className="skip-link" href="#main">Skip to content</a>
-      <Header /><ConnectionStatus />
+      <DemoNotice /><Header /><ConnectionStatus />
       <main id="main" className="page-width">{children}</main>
       <Footer />
     </Providers></body>

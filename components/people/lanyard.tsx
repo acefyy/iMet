@@ -1,10 +1,8 @@
 "use client";
 
 import { Component, Suspense, lazy, useEffect, useId, useState, type ReactNode } from "react";
-import { RiArrowLeftRightLine, RiPauseLine, RiPlayLine } from "@remixicon/react";
-import { AppButton } from "@/components/ui/actions";
 import { StaticBadge } from "@/components/people/static-badge";
-import type { DemoPerson } from "@/lib/demo/person";
+import { displayDate, displayPhone, type DemoPerson } from "@/lib/demo/person";
 import { cx } from "@/utils/cx";
 import "./lanyard.css";
 
@@ -23,11 +21,10 @@ class WebGLBoundary extends Component<{ children: ReactNode; onFailure: () => vo
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-/** One lazy WebGL stage. Identity and memories remain readable without WebGL. */
+/** Keep the complete badge readable when motion or WebGL is unavailable. */
 export function BadgeLanyard({ person, compact = false, className }: BadgeLanyardProps) {
   const descriptionId = useId();
   const [reducedMotion, setReducedMotion] = useState(true);
-  const [paused, setPaused] = useState(false);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [flipped, setFlipped] = useState(false);
@@ -40,36 +37,35 @@ export function BadgeLanyard({ person, compact = false, className }: BadgeLanyar
     return () => media.removeEventListener("change", update);
   }, []);
 
-  const animate = !reducedMotion && !paused && !failed;
+  const animate = !reducedMotion && !failed;
   const showFallback = !animate || !ready;
   useEffect(() => { setReady(false); }, [animate, person]);
-  const status = failed ? "3D is unavailable. Your badge is still here."
-    : reducedMotion ? "Motion is off to match your device settings."
-    : paused ? "Motion paused." : "Drag the badge to move it. It settles when left alone.";
 
   return <section className={cx("imet-lanyard", compact && "imet-lanyard--compact", className)} aria-label={`${person.name}'s badge`}>
-    <div className="imet-lanyard__stage" aria-hidden="true">
-      {showFallback && <div className="imet-lanyard__fallback">
-        {flipped ? <div className="imet-lanyard__back" data-color={person.color}>
-          <span className="imet-lanyard__back-label">A memory of {person.name}</span>
-          <p dir="auto">{person.memory || "No memory saved yet."}</p>
-          {person.place && <p dir="auto">Met at {person.place}</p>}
-          <span className="imet-lanyard__back-brand">iMet · Demo</span>
-        </div> : <StaticBadge person={person} />}
-      </div>}
-      {animate && <WebGLBoundary onFailure={() => { setFailed(true); setReady(false); }}>
-        <Suspense fallback={null}>
-          <LanyardScene person={person} flipped={flipped} onFlip={setFlipped} onReady={() => setReady(true)} onFailure={() => { setFailed(true); setReady(false); }} />
-        </Suspense>
-      </WebGLBoundary>}
+    <div className="imet-lanyard__stage" data-static={!animate} role="button" tabIndex={0} aria-label={`${person.name}'s badge, ${flipped ? "back" : "front"}. Turn badge`} aria-pressed={flipped} aria-describedby={descriptionId}
+      onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setFlipped((value) => !value); } }}
+      onClick={(event) => { if (showFallback || event.detail === 0) setFlipped((value) => !value); }}>
+      <div className="imet-lanyard__visual" aria-hidden="true">
+        {showFallback && <div className="imet-lanyard__fallback">
+          {flipped ? <div className="imet-lanyard__back" data-color={person.color}>
+            <span className="imet-lanyard__back-label">How you know {person.name}</span>
+            <p dir="auto">{person.memory || "No memory saved yet."}</p>
+            {person.place && <p dir="auto">{person.place}</p>}
+            {person.metOn && <p>{displayDate(person.metOn)}</p>}
+            {person.introducedBy && <p dir="auto">Through {person.introducedBy}</p>}
+            <span className="imet-lanyard__back-brand">iMet</span>
+          </div> : <StaticBadge person={person} />}
+        </div>}
+        {animate && <WebGLBoundary onFailure={() => { setFailed(true); setReady(false); }}>
+          <Suspense fallback={null}>
+            <LanyardScene person={person} compact={compact} flipped={flipped} onFlip={setFlipped} onReady={() => setReady(true)} onFailure={() => { setFailed(true); setReady(false); }} />
+          </Suspense>
+        </WebGLBoundary>}
+      </div>
     </div>
-    <div className="imet-lanyard__controls">
-      <AppButton variant="secondary" leadingIcon={RiArrowLeftRightLine} aria-pressed={flipped} onClick={() => setFlipped((value) => !value)}>Flip badge</AppButton>
-      <AppButton variant="secondary" leadingIcon={paused || reducedMotion ? RiPlayLine : RiPauseLine} disabled={reducedMotion || failed} aria-pressed={paused || reducedMotion} aria-describedby={descriptionId} onClick={() => { setReady(false); setPaused((value) => !value); }}>{paused || reducedMotion ? "Resume motion" : "Pause motion"}</AppButton>
-    </div>
-    <p id={descriptionId} className="imet-lanyard__hint" role="status">{status}</p>
+    <p id={descriptionId} className="sr-only">Click or tap the badge to turn it over. Use Enter or Space with a keyboard. Drag to move it.</p>
     <div className="sr-only" aria-live="polite" aria-atomic="true">
-      {flipped ? <><p>A memory of {person.name}</p><p dir="auto">{person.memory || "No memory saved yet."}</p>{person.place && <p dir="auto">Met at {person.place}</p>}</> : <><p dir="auto">{person.name}</p>{person.role && <p dir="auto">{person.role}</p>}{person.city && <p dir="auto">{person.city}</p>}</>}
+      {flipped ? <><p>A memory of {person.name}</p><p dir="auto">{person.memory || "No memory saved yet."}</p>{person.place && <p dir="auto">Met at {person.place}</p>}{person.metOn && <p>{displayDate(person.metOn)}</p>}{person.introducedBy && <p>Introduced by {person.introducedBy}</p>}</> : <><p dir="auto">{person.name}</p>{person.role && <p dir="auto">{person.role}</p>}{person.city && <p dir="auto">{person.city}</p>}{person.phone && <p>{displayPhone(person.phone)}</p>}</>}
     </div>
   </section>;
 }

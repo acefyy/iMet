@@ -1,28 +1,38 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Modal, ModalHeader, ModalFooter, ModalBody, ModalTrigger } from "@/components/base/modal/modal";
-import { AppButton } from "@/components/ui/actions";
+import { AppButton, AppLink } from "@/components/ui/actions";
 import { useDemo } from "@/components/demo/demo-provider";
 
 export function DemoNotice() {
+  const pathname = usePathname();
   const { reset, temporary } = useDemo();
   const [resetError, setResetError] = useState(false);
   const [message, setMessage] = useState("");
   const [isResetOpen, setIsResetOpen] = useState(false);
 
+  if (!pathname.startsWith("/people")) return null;
+
   return <>
-    <aside className="demo-notice" aria-label="Demo collection notice"><p><strong>Demo collection.</strong> Fictional people. {temporary ? "Changes last until you reload or leave this tab." : "Changes stay in this browser."}</p>
-      <ModalTrigger isOpen={isResetOpen} onOpenChange={(open) => { setIsResetOpen(open); if (open) setResetError(false); }}>
-        <AppButton variant="ghost">Reset demo</AppButton>
-        <Modal role="alertdialog" isDismissable={false} size="sm" className="imet-modal imet-modal-panel">
-          {({ close }) => <>
-            <ModalHeader title="Reset this demo?" description="This replaces your demo changes with the original 18 fictional people. It affects only the demo in this browser." showCloseButton={false} />
-            {resetError && <ModalBody><p role="alert">The demo could not be reset. Browser storage may be blocked or full. Cancel to keep your current collection.</p></ModalBody>}
-            <ModalFooter><AppButton variant="secondary" autoFocus onClick={() => { setIsResetOpen(false); close(); }}>Cancel</AppButton><AppButton onClick={() => { if (reset()) { setMessage("Demo reset. The original fictional people are back."); setIsResetOpen(false); close(); } else setResetError(true); }}>Reset demo</AppButton></ModalFooter>
-          </>}
-        </Modal>
-      </ModalTrigger>
+    <aside className="demo-announcement" aria-label="Demo announcement">
+      <div className="page-width demo-announcement-inner">
+        <p><strong>You’re trying the demo.</strong> <span>Fictional people. {temporary ? "Changes last in this tab." : "Changes stay in this browser."}</span></p>
+        <div className="demo-announcement-actions">
+          <ModalTrigger isOpen={isResetOpen} onOpenChange={(open) => { setIsResetOpen(open); if (open) setResetError(false); }}>
+            <AppButton variant="ghost">Reset</AppButton>
+            <Modal role="alertdialog" isDismissable={false} size="sm" className="imet-modal imet-modal-panel">
+              {({ close }) => <>
+                <ModalHeader title="Reset this demo?" description="This replaces your changes with the original 18 fictional people. It affects only this browser." showCloseButton={false} />
+                {resetError && <ModalBody><p role="alert">The demo could not be reset. Browser storage may be blocked or full. Cancel to keep your current collection.</p></ModalBody>}
+                <ModalFooter><AppButton variant="secondary" autoFocus onClick={() => { setIsResetOpen(false); close(); }}>Cancel</AppButton><AppButton onClick={() => { if (reset()) { setMessage("Demo reset. The original people are back."); setIsResetOpen(false); close(); } else setResetError(true); }}>Reset demo</AppButton></ModalFooter>
+              </>}
+            </Modal>
+          </ModalTrigger>
+          <AppLink href="/" variant="ghost">Exit</AppLink>
+        </div>
+      </div>
     </aside>
     <span role="status" className="sr-only">{message}</span>
   </>;

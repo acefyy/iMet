@@ -24,7 +24,7 @@ export function PersonCard({ person, query }: { person: DemoPerson; query: strin
         {person.role && <p className="person-role" dir="auto">{person.role}</p>}
         <div className="person-place">{person.city && <span dir="auto">{person.city}</span>}{person.place && <span className="meeting-place" dir="auto">{person.place}</span>}</div>
       </Link>
-      <div className="badge-footer"><span>Fictional person</span><FavoriteButton person={person} /></div>
+      <div className="badge-footer"><span>iMet</span><FavoriteButton person={person} /></div>
     </article>
     {excerpt && <p className="match-excerpt" dir="auto"><strong>{excerpt.field}: </strong>{excerpt.text.slice(0, matchStart)}<mark>{excerpt.match}</mark>{excerpt.text.slice(matchStart + excerpt.match.length)}</p>}
   </li>;

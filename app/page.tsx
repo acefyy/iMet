@@ -19,7 +19,7 @@ export default function Home() {
         <div className="hero-stage-label" aria-hidden="true"><RiBookmarkLine size={18} />Worth remembering</div>
         <BadgeLanyard person={landingPerson} compact />
         <div className="memory-note" data-tape="true"><h2>A detail worth keeping</h2><p>Met Ali at NIC Lahore through Hassan. He designs Shopify stores.</p></div>
-        <figcaption className="hero-art-caption">Ali and this memory are fictional demo examples.</figcaption>
+        <figcaption className="hero-art-caption">Keep the little things that make someone familiar.</figcaption>
       </figure>
     </section>
     <section className="landing-recall" aria-labelledby="recall-title">
@@ -29,9 +29,9 @@ export default function Home() {
     <section className="landing-story" aria-labelledby="story-title">
       <h2 id="story-title">Keep the person.<br />Keep the context.</h2>
       <ol className="story-steps">
-        <li><RiFileTextLine size={24} aria-hidden /><div><h3>Start with a little context</h3><p>Open a demo badge to see who they are and where you met.</p></div></li>
+        <li><RiFileTextLine size={24} aria-hidden /><div><h3>Start with a little context</h3><p>Open a badge to see who they are and where you met.</p></div></li>
         <li><RiSearchLine size={24} aria-hidden /><div><h3>Find the familiar detail</h3><p>Search for a name, place, tag, or word from a memory.</p></div></li>
-        <li><RiStarLine size={24} aria-hidden /><div><h3>Keep them close</h3><p>Favorite a person to find them again. Your demo changes stay in this browser.</p></div></li>
+        <li><RiStarLine size={24} aria-hidden /><div><h3>Keep them close</h3><p>Favorite a person to find them again.</p></div></li>
       </ol>
     </section>
     <section className="landing-privacy" aria-labelledby="privacy-title">

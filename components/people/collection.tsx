@@ -7,7 +7,7 @@ import { Select, SelectItem } from "@/components/base/select/select";
 import { Tabs, TabList, Tab, TabPanel } from "@/components/base/tabs/tabs";
 import { AppButton, AppLink } from "@/components/ui/actions";
 import { useDemo } from "@/components/demo/demo-provider";
-import { DemoNotice, StorageError } from "@/components/demo/demo-notice";
+import { StorageError } from "@/components/demo/demo-notice";
 import { PersonCard } from "@/components/people/person-card";
 import { findPeople } from "@/lib/demo/search";
 import type { CollectionView, SortOrder } from "@/lib/demo/person";
@@ -49,15 +49,15 @@ export function Collection() {
   const searching = query !== debouncedQuery;
 
   return <>
-    <DemoNotice /><StorageError />
-    <section className="collection-intro"><div><h1 className="page-heading">Your <span className="marker">people</span></h1><p>A place, a conversation, a familiar face.</p></div><span className="paper-label desktop-only">Your demo collection</span></section>
+    <StorageError />
+    <section className="collection-intro"><div><h1 className="page-heading">Your <span className="marker">people</span></h1><p>A place, a conversation, a familiar face.</p></div></section>
     {status === "loading" ? <CollectionLoading /> : status === "error" ? <div className="empty-state"><h2>Your demo could not open.</h2><p>Your saved data has not been replaced. Use the options above to try again.</p></div> : <>
       <section className="search-region" aria-label="Search your people">
         <div className="search-box" onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}>
           <Input ref={input} label="Who do you remember?" placeholder="A name, a place, a conversation…" type="search" inputDir="auto" value={query} onChange={setQuery} leadingIcon={RiSearchLine} className="imet-field" fieldClassName="imet-input-shell" maxLength={200} autoComplete="off" trailingAddon={query ? <AppButton iconOnly variant="ghost" leadingIcon={RiCloseLine} aria-label="Clear search" onClick={() => { setQuery(""); input.current?.focus(); }} /> : undefined} />
         </div>
-        <div className="search-examples"><span>Try a demo detail:</span>{["Shopify", "Hassan", "Islamabad"].map((example) => <AppButton variant="secondary" className="example-label" key={example} aria-pressed={query === example} onClick={() => { setQuery(example); input.current?.focus(); }}>{example}</AppButton>)}</div>
-        <p className="search-help">Searches the words saved in these fictional records. No AI is used.</p>
+        <div className="search-examples"><span>Try a detail:</span>{["Shopify", "Hassan", "Islamabad"].map((example) => <AppButton variant="secondary" className="example-label" key={example} aria-pressed={query === example} onClick={() => { setQuery(example); input.current?.focus(); }}>{example}</AppButton>)}</div>
+        <p className="search-help">Search by name, place, or a word from a memory.</p>
       </section>
       <Tabs selectedKey={view} onSelectionChange={(key) => { if (key === "all" || key === "favorites") updateOptions(key, sort); }} className="collection-tab-root">
         <div className="collection-toolbar">

@@ -1,40 +1,49 @@
-/* Hallmark v2.0.0 | iMet official React Bits lanyard | scope: component | theme: locked brand */
 .imet-lanyard { width: 100%; min-width: 0; }
-.imet-lanyard__stage { position: relative; height: 430px; width: 100%; overflow: hidden; isolation: isolate; }
+.imet-lanyard__stage { position: relative; height: 620px; width: 100%; overflow: hidden; isolation: isolate; border-radius: 12px; cursor: grab; }
+.imet-lanyard__stage:active { cursor: grabbing; }
+.imet-lanyard__stage:focus-visible { outline-offset: -4px; }
+.imet-lanyard__visual { width: 100%; height: 100%; }
+.imet-lanyard__stage[data-static=true] { height: auto; min-height: 620px; overflow: visible; }
+.imet-lanyard__stage[data-static=true] .imet-lanyard__visual { height: auto; }
+.imet-lanyard__stage[data-static=true] .imet-lanyard__fallback { position: relative; min-height: 620px; padding-block: 24px; }
+.imet-lanyard__stage[data-static=true] .static-stage { height: auto; }
+.static-badge-city, .static-badge-phone { margin-top: 12px; font-size: 14px; overflow-wrap: anywhere; }
+.static-badge-phone { font-variant-numeric: tabular-nums; }
+.imet-lanyard--compact .imet-lanyard__stage[data-static=true], .imet-lanyard--compact .imet-lanyard__stage[data-static=true] .imet-lanyard__fallback { min-height: 400px; }
 .imet-lanyard .lanyard { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .imet-lanyard .lanyard-canvas { display: block; width: 100%; height: 100%; }
-.imet-lanyard__fallback { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: var(--imet-canvas); pointer-events: none; }
-.imet-lanyard__fallback .static-stage { height: 100%; min-height: 0; width: 100%; }
-.imet-lanyard__controls { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0 0; }
-.imet-lanyard__controls .imet-button { box-shadow: var(--elevation-control) !important; }
-.imet-lanyard__controls button:disabled { opacity: 0.65; cursor: default; }
-.imet-lanyard__hint { color: var(--imet-muted); font: 400 13px/1.4 var(--font-geist), sans-serif; text-align: center; margin: 8px auto 0; max-width: 35ch; }
-.imet-lanyard__back { display: flex; flex-direction: column; gap: 16px; width: min(68%, 258px); max-height: calc(100% - 24px); padding: 32px 24px 20px; border-radius: 10px; background: var(--imet-butter); color: var(--imet-dark-ink); box-shadow: var(--elevation-badge); overflow: hidden; }
-.imet-lanyard__back[data-color=pistachio] { background: var(--imet-pistachio); }
-.imet-lanyard__back[data-color=peach] { background: var(--imet-peach); }
-.imet-lanyard__back[data-color=lavender] { background: var(--imet-lavender); }
-.imet-lanyard__back-label { font: 600 20px/1.2 var(--font-bricolage), sans-serif; overflow-wrap: anywhere; }
-.imet-lanyard__back p { font: 400 16px/1.5 var(--font-geist), sans-serif; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
-.imet-lanyard__back-brand { margin-top: auto; font-size: 13px; }
+.imet-lanyard__fallback { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; pointer-events: none; }
+.imet-lanyard__fallback .static-stage { height: 100%; min-height: 0; width: 100%; padding: 0 24px 32px; }
+.imet-lanyard__fallback .lanyard-strap { height: 80px; width: 32px; flex-shrink: 0; display: grid; place-items: center; border: 0; color: var(--imet-paper, #F7F6F2); }
+.lanyard-strap span { writing-mode: vertical-rl; font: 600 16px/1 var(--font-display); }
+.imet-lanyard__fallback .static-badge { width: min(100%, 330px); min-height: 430px; padding: 32px; box-shadow: var(--elevation-badge); }
+.imet-lanyard__fallback .static-badge .person-initials { width: 96px; height: 96px; font-size: 40px; margin-block: 24px; }
+.imet-lanyard__fallback .static-badge .person-name { font-size: 32px; }
+.imet-lanyard__fallback .static-badge .person-role { font-size: 16px; }
+.imet-lanyard__fallback .static-badge-brand { margin-top: auto; padding-top: 24px; }
+.imet-lanyard__back { display: flex; flex-direction: column; gap: 16px; width: min(calc(100% - 48px), 330px); min-height: 430px; padding: 32px; border-radius: 10px; background: var(--badge-face, var(--imet-butter)); color: var(--imet-dark-ink); box-shadow: var(--elevation-badge); overflow-wrap: anywhere; }
+.imet-lanyard__back-label { font: 600 24px/1.2 var(--font-display); }
+.imet-lanyard__back p { font: 400 16px/1.6 var(--font-body); }
+.imet-lanyard__back-brand { margin-top: auto; font: 600 20px/1 var(--font-display); }
+.imet-lanyard--compact .imet-lanyard__stage { height: 400px; }
+.imet-lanyard--compact .imet-lanyard__fallback .static-badge { width: 240px; min-height: 280px; padding: 24px; }
+.imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-initials { width: 64px; height: 64px; font-size: 28px; margin-block: 8px 16px; }
+.imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-name { font-size: 24px; }
+.imet-lanyard--compact .imet-lanyard__fallback .lanyard-strap { height: 48px; }
+.imet-lanyard--compact .imet-lanyard__back { width: min(calc(100% - 48px), 280px); min-height: 0; padding: 24px; }
 @media (max-width: 767px) {
-  .imet-lanyard__stage { height: 200px; }
-  .imet-lanyard .imet-lanyard__fallback .static-stage { padding: 0; min-height: 0; background: var(--imet-canvas); }
-  .imet-lanyard .imet-lanyard__fallback .lanyard-strap { height: 20px; }
-  .imet-lanyard .imet-lanyard__fallback .lanyard-clip { height: 20px; }
-  .imet-lanyard .imet-lanyard__fallback .static-badge { width: 190px; min-height: 0; padding: 16px; }
-  .imet-lanyard__fallback .static-badge > .person-initials,
-  .imet-lanyard__fallback .static-badge > .badge-slot { display: none; }
-  .imet-lanyard .imet-lanyard__fallback .person-name { font-size: 20px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  .imet-lanyard .imet-lanyard__fallback .person-role { font-size: 13px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  .imet-lanyard__fallback .static-badge-brand { margin-top: 12px; padding-top: 8px; }
-  .imet-lanyard__controls { gap: 8px; }
-  .imet-lanyard__controls .imet-button { padding-inline: 12px !important; }
-  .imet-lanyard__hint { margin-top: 4px; font-size: 12px; }
-  .imet-lanyard__back { width: min(68%, 240px); gap: 8px; padding: 16px; }
-  .imet-lanyard__back-label { font-size: 16px; }
-  .imet-lanyard__back p { -webkit-line-clamp: 3; font-size: 14px; line-height: 1.4; }
+  .imet-lanyard__stage { height: 560px; }
+  .imet-lanyard__stage[data-static=true], .imet-lanyard__stage[data-static=true] .imet-lanyard__fallback { min-height: 560px; }
+  .imet-lanyard--compact .imet-lanyard__stage[data-static=true], .imet-lanyard--compact .imet-lanyard__stage[data-static=true] .imet-lanyard__fallback { min-height: 340px; }
+  .imet-lanyard__fallback .static-stage { padding-inline: 16px; }
+  .imet-lanyard__fallback .static-badge { width: min(100%, 290px); min-height: 380px; padding: 24px; }
+  .imet-lanyard__fallback .static-badge .person-name { font-size: 28px; }
+  .imet-lanyard__fallback .static-badge .person-initials { width: 80px; height: 80px; margin-block: 16px; }
+  .imet-lanyard__back { min-height: 380px; padding: 24px; }
+  .imet-lanyard--compact .imet-lanyard__stage { height: 340px; }
+  .imet-lanyard--compact .imet-lanyard__fallback .static-badge { width: 220px; min-height: 250px; }
+  .imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-initials { display: none; }
 }
 @media (forced-colors: active) {
   .imet-lanyard__back { border: 1px solid CanvasText; }
-  .imet-lanyard__controls .imet-button { box-shadow: none !important; }
 }
