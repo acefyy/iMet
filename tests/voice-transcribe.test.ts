@@ -37,9 +37,6 @@ describe("voice transcription route", () => {
     vi.stubEnv("BETTER_AUTH_SECRET", secret);
     vi.stubEnv("DATABASE_URL", "postgresql://imet:test@localhost/imet");
     vi.stubEnv("ELEVENLABS_API_KEY", "server-only-test-key");
-    vi.stubEnv("ELEVENLABS_MODEL", "scribe_v2");
-    vi.stubEnv("GLOBAL_TRANSCRIPTION_DAILY_SECONDS", "600");
-    vi.stubEnv("ACCOUNT_TRANSCRIPTION_DAILY_SECONDS", "300");
     mocks.requireSession.mockReset().mockResolvedValue({ user: { id: "account-1" } });
     mocks.consumeLimits.mockReset().mockResolvedValue(undefined);
     mocks.providerFetch.mockReset().mockResolvedValue(Response.json({ text: "Met at the bookshop." }));
@@ -63,14 +60,14 @@ describe("voice transcription route", () => {
     expect(signedOut.status).toBe(401);
   });
 
-  it("sends the validated recording and configured model to ElevenLabs", async () => {
+  it("sends the validated recording and fixed Scribe model to ElevenLabs", async () => {
     const response = await POST(recordingRequest());
     const result = await response.json() as { transcript: string };
     const [url, init] = mocks.providerFetch.mock.calls[0] ?? [];
     const providerForm = init?.body as FormData;
     const audio = providerForm.get("file");
     const durationLimits = [
-      { key: privateKey("voice-transcription:global"), max: 600, amount: 19 },
+      { key: privateKey("voice-transcription:global"), max: 3600, amount: 19 },
       { key: privateKey("voice-transcription:account:account-1"), max: 300, amount: 19 },
     ];
 
@@ -80,7 +77,7 @@ describe("voice transcription route", () => {
     expect(init?.method).toBe("POST");
     expect(new Headers(init?.headers).get("xi-api-key")).toBe("server-only-test-key");
     expect(new Headers(init?.headers).has("content-type")).toBe(false);
-    expect(providerForm.get("model_id")).toBe("scribe_v2");
+    expect(providerForm.get("model_id")).toBe("scribe_v3");
     expect(audio).toBeInstanceOf(File);
     if (!(audio instanceof File)) throw new Error("No provider file");
     expect(audio.name).toBe("recording.wav");
@@ -102,12 +99,14 @@ describe("voice transcription route", () => {
     expect(mocks.providerFetch).not.toHaveBeenCalled();
   });
 
-  it("fails closed when the durable global usage cap is missing", async () => {
-    vi.stubEnv("GLOBAL_TRANSCRIPTION_DAILY_SECONDS", "");
+  it("fails closed when the server has no ElevenLabs API key", async () => {
+    vi.stubEnv("ELEVENLABS_API_KEY", "");
 
     const response = await POST(recordingRequest());
+    const capability = await GET(new Request(requestUrl));
 
     expect(response.status).toBe(503);
+    expect(capability.status).toBe(503);
     expect(mocks.consumeLimits).not.toHaveBeenCalled();
     expect(mocks.providerFetch).not.toHaveBeenCalled();
   });

@@ -48,22 +48,18 @@ Copy `.env.example` to `.env.local` for local configuration. Set only the servic
 | `BETTER_AUTH_SECRET` | Better Auth signing secret, at least 32 characters | Accounts are enabled |
 | `BETTER_AUTH_URL` | Public app origin, for example `http://localhost:3000` locally and the deployed HTTPS origin in production | Accounts are enabled |
 | `GROQ_API_KEY` | Server-side Groq credential | AI extraction is enabled |
-| `GROQ_MODEL` | Verified model identifier available to your Groq account | AI extraction is enabled |
-| `GLOBAL_AI_DAILY_LIMIT` | Positive shared daily request cap | AI extraction is enabled |
-| `ACCOUNT_AI_DAILY_LIMIT` | Per-account daily extraction cap, defaults to `20` | Optional adjustment |
 | `ELEVENLABS_API_KEY` | Server-side ElevenLabs credential | Voice transcription is enabled |
-| `ELEVENLABS_MODEL` | Verified speech-to-text model identifier available to your account | Voice transcription is enabled |
-| `GLOBAL_TRANSCRIPTION_DAILY_SECONDS` | Shared daily seconds reserved before transcription, rounded up per attempt | Voice transcription is enabled |
-| `ACCOUNT_TRANSCRIPTION_DAILY_SECONDS` | Per-account daily audio-seconds cap, defaults to `300` | Optional adjustment |
 | `R2_ACCOUNT_ID` | Cloudflare account identifier for the private S3-compatible endpoint | Private portraits are enabled |
 | `R2_ACCESS_KEY_ID` | R2 access key with only the required bucket permissions | Private portraits are enabled |
 | `R2_SECRET_ACCESS_KEY` | Matching R2 secret key | Private portraits are enabled |
 | `R2_BUCKET_NAME` | Private R2 bucket name | Private portraits are enabled |
 | `CRON_SECRET` | Random server-only bearer secret for the scheduled image-cleanup route | Private portraits are enabled |
 
+Model choices and daily usage caps live in `lib/server/config.ts`: `openai/gpt-oss-120b` for Groq extraction, `scribe_v3` for ElevenLabs transcription, and positive daily caps for global and per-account usage. Change those values in code and redeploy to adjust them.
+
 For local accounts, use the development server. Production requires an HTTPS origin. Generate independent values for the auth and cleanup secrets with `openssl rand -hex 32` twice. Voice requests use mono 16 kHz PCM, capped at 60 seconds. A transcription attempt reserves time before sending audio, even if the provider subsequently fails. Portraits accept up to 4 MiB so uploads stay within Vercel Functions' 4.5 MB request body limit.
 
-The app does not include credentials or select a model on your behalf. Verify provider model access, data controls, account allowances, and the global caps before enabling Groq or ElevenLabs. Do not assume a free allowance or previously provisioned credits are available.
+The app does not include credentials. Verify provider account access, data controls, and allowances before adding the Groq or ElevenLabs keys. Do not assume a free allowance or previously provisioned credits are available.
 
 For accounts, provision PostgreSQL, set `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL`, then apply the schema:
 

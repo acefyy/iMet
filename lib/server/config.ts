@@ -19,18 +19,24 @@ export function requireAccountConfig() {
   return { databaseUrl, secret, baseURL: url.origin };
 }
 
-export function positiveLimit(name: string, fallback = 0): number {
-  const value = process.env[name];
-  if (!value) return fallback;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
-}
+// Verified production models. openai/gpt-oss-120b supports strict JSON schemas on Groq;
+// scribe_v3 is ElevenLabs' most accurate recorded-audio model at the same listed rate as v2.
+export const GROQ_MODEL = "openai/gpt-oss-120b";
+export const ELEVENLABS_MODEL = "scribe_v3";
+
+// Daily usage caps in code. Keep them positive. Change here and redeploy to adjust.
+export const DAILY_LIMITS = {
+  aiGlobal: 500,
+  aiAccount: 20,
+  transcriptionGlobalSeconds: 3_600,
+  transcriptionAccountSeconds: 300,
+} as const;
 
 export function capabilities() {
   return {
     accounts: accountConfigured(),
-    extraction: Boolean(accountConfigured() && process.env.GROQ_API_KEY && process.env.GROQ_MODEL && positiveLimit("GLOBAL_AI_DAILY_LIMIT")),
-    transcription: Boolean(accountConfigured() && process.env.ELEVENLABS_API_KEY && process.env.ELEVENLABS_MODEL && positiveLimit("GLOBAL_TRANSCRIPTION_DAILY_SECONDS")),
+    extraction: Boolean(accountConfigured() && process.env.GROQ_API_KEY && DAILY_LIMITS.aiGlobal > 0 && DAILY_LIMITS.aiAccount > 0),
+    transcription: Boolean(accountConfigured() && process.env.ELEVENLABS_API_KEY && DAILY_LIMITS.transcriptionGlobalSeconds > 0 && DAILY_LIMITS.transcriptionAccountSeconds > 0),
     images: Boolean(accountConfigured() && process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET_NAME && process.env.CRON_SECRET),
   };
 }

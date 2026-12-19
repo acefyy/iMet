@@ -1,5 +1,5 @@
 import { failure, HttpError, json, sameOrigin } from "@/lib/server/http";
-import { positiveLimit } from "@/lib/server/config";
+import { DAILY_LIMITS, ELEVENLABS_MODEL } from "@/lib/server/config";
 import { requireSession } from "@/lib/server/session";
 import { consumeLimits, privateKey } from "@/lib/server/rate-limit";
 import { MAX_PCM_BYTES, PCM_BYTES_PER_SECOND, RECORDING_SECONDS, pcmWavHeader } from "@/lib/domain/voice";
@@ -100,10 +100,7 @@ async function readProviderResponse(response: Response): Promise<unknown> {
 
 function transcriptionConfigured() {
   const apiKey = process.env.ELEVENLABS_API_KEY;
-  const modelId = process.env.ELEVENLABS_MODEL;
-  const globalLimit = positiveLimit("GLOBAL_TRANSCRIPTION_DAILY_SECONDS");
-  const accountLimit = positiveLimit("ACCOUNT_TRANSCRIPTION_DAILY_SECONDS", 300);
-  return Boolean(apiKey && modelId && globalLimit && accountLimit);
+  return Boolean(apiKey && DAILY_LIMITS.transcriptionGlobalSeconds > 0 && DAILY_LIMITS.transcriptionAccountSeconds > 0);
 }
 
 export async function GET(request: Request) {
@@ -122,10 +119,9 @@ export async function POST(request: Request) {
     const current = await requireSession(request);
 
     const apiKey = process.env.ELEVENLABS_API_KEY;
-    const modelId = process.env.ELEVENLABS_MODEL;
-    const globalLimit = positiveLimit("GLOBAL_TRANSCRIPTION_DAILY_SECONDS");
-    const accountLimit = positiveLimit("ACCOUNT_TRANSCRIPTION_DAILY_SECONDS", 300);
-    if (!apiKey || !modelId || !globalLimit || !accountLimit) {
+    const globalLimit = DAILY_LIMITS.transcriptionGlobalSeconds;
+    const accountLimit = DAILY_LIMITS.transcriptionAccountSeconds;
+    if (!apiKey || globalLimit <= 0 || accountLimit <= 0) {
       throw new HttpError(503, "Voice transcription is not configured. Type your note instead.");
     }
 
@@ -173,7 +169,7 @@ export async function POST(request: Request) {
     const providerFile = new File([pcmWavHeader(audio.size), audio], "recording.wav", { type: "audio/wav" });
     const providerForm = new FormData();
     providerForm.set("file", providerFile);
-    providerForm.set("model_id", modelId);
+    providerForm.set("model_id", ELEVENLABS_MODEL);
 
     let providerResponse: Response;
     try {

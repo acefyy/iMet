@@ -105,6 +105,8 @@ export async function extractPersonDraft(sourceText: string, config: { apiKey: s
           ],
           temperature: 0,
           max_completion_tokens: 700,
+          reasoning_effort: "low",
+          reasoning_format: "hidden",
           response_format: { type: "json_object" },
         }),
         cache: "no-store",

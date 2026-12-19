@@ -50,9 +50,6 @@ async function responseData(response: Response) {
 beforeEach(() => {
   vi.stubEnv("BETTER_AUTH_URL", "http://imet.test");
   vi.stubEnv("GROQ_API_KEY", "test-groq-secret");
-  vi.stubEnv("GROQ_MODEL", "test-model");
-  vi.stubEnv("GLOBAL_AI_DAILY_LIMIT", "100");
-  vi.stubEnv("ACCOUNT_AI_DAILY_LIMIT", "20");
   mocks.requireSession.mockResolvedValue({ user: { id: "account-user" } });
   mocks.consumeLimits.mockResolvedValue(undefined);
 });
@@ -70,6 +67,8 @@ describe("POST /api/ai/extract", () => {
     const providerRequest = JSON.parse(String(options?.body)) as {
       model: string;
       response_format: { type: string };
+      reasoning_effort: string;
+      reasoning_format: string;
       messages: Array<{ role: string; content: string }>;
     };
 
@@ -78,14 +77,24 @@ describe("POST /api/ai/extract", () => {
     expect(JSON.stringify(result)).not.toContain(sourceText);
     expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.groq.com/openai/v1/chat/completions");
     expect(new Headers(options?.headers).get("authorization")).toBe("Bearer test-groq-secret");
-    expect(providerRequest).toMatchObject({ model: "test-model", response_format: { type: "json_object" } });
+    expect(providerRequest).toMatchObject({ model: "openai/gpt-oss-120b", response_format: { type: "json_object" }, reasoning_effort: "low", reasoning_format: "hidden" });
     expect(providerRequest.messages[0]?.role).toBe("system");
     expect(providerRequest.messages[1]).toEqual({ role: "user", content: JSON.stringify({ note: sourceText }) });
     expect(options?.signal).toBeInstanceOf(AbortSignal);
     expect(mocks.consumeLimits).toHaveBeenCalledWith([
-      { key: "ai:extract:global", max: 100 },
+      { key: "ai:extract:global", max: 500 },
       { key: "ai:extract:account:private-account-user", max: 20 },
     ]);
+  });
+
+  it("fails closed when the server has no Groq API key", async () => {
+    vi.stubEnv("GROQ_API_KEY", "");
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    const response = await POST(request({ sourceText }));
+
+    expect(response.status).toBe(503);
+    expect(mocks.consumeLimits).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("requires an authenticated session before charging a usage limit or contacting Groq", async () => {
