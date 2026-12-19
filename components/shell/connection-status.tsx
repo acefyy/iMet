@@ -44,6 +44,9 @@ export function ConnectionStatus() {
     let registration: ServiceWorkerRegistration | undefined;
     let onControllerChange: (() => void) | undefined;
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+      // A first visit installs and claims the page without a previous worker.
+      // Reloading then would interrupt the page the visitor just opened.
+      const hadController = Boolean(navigator.serviceWorker.controller);
       const watchInstalling = (worker: ServiceWorker | null) => {
         if (!worker) return;
         worker.addEventListener("statechange", () => {
@@ -55,7 +58,7 @@ export function ConnectionStatus() {
       };
 
       onControllerChange = () => {
-        if (reloading.current) return;
+        if (!hadController || reloading.current) return;
         reloading.current = true;
         window.location.reload();
       };

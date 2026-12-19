@@ -16,6 +16,7 @@ export function failure(error: unknown): Response {
   if (error instanceof HttpError) return json({ error: error.message }, error.status);
   if (error instanceof ConfigurationError) return json({ error: error.message }, 503);
   if (error instanceof ZodError) return json({ error: error.issues[0]?.message ?? "Check the entered details." }, 400);
+  console.error("Unhandled server request error", error);
   return json({ error: "We could not complete that request. Your changes have not been confirmed. Please try again." }, 500);
 }
 export function sameOrigin(request: Request) {

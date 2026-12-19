@@ -46,7 +46,7 @@ test("capture, reload, edit, add a memory, favorite, search, filter, export, and
   await expect(page.locator(".encounter-timeline").getByText("We sketched a riverside reading room.")).toBeVisible();
 
   await page.getByRole("button", { name: "Edit memory 2" }).click();
-  await page.getByLabel("Edit memory").fill("We compared stitched paper notebooks.");
+  await page.getByRole("textbox", { name: "Edit memory", exact: true }).fill("We compared stitched paper notebooks.");
   await page.getByRole("button", { name: "Save memory changes" }).click();
   await expect(page.locator(".encounter-timeline").getByText("We compared stitched paper notebooks.")).toBeVisible();
 
