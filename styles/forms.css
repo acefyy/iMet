@@ -32,9 +32,12 @@
 .color-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--imet-control-line); border-radius: 8px; }
 .color-choice input { width: 20px; height: 20px; accent-color: var(--imet-focus); }
 .color-swatch { width: 20px; height: 20px; border: 1px solid var(--imet-control-line); background: var(--badge-face); border-radius: 4px; }
-.recording-state { display: flex; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; }
-.recording-state[data-recording=true] { color: var(--imet-danger); }
-.recording-dot { width: 12px; height: 12px; background: currentColor; border-radius: 50%; }
+.recording-state { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid var(--imet-line); border-radius: 10px; background: var(--imet-surface); box-shadow: var(--elevation-control); font-variant-numeric: tabular-nums; }
+.recording-state[data-recording=true] { color: var(--imet-danger); border-color: color-mix(in srgb, var(--imet-danger) 40%, var(--imet-line)); }
+.recording-dot { width: 10px; height: 10px; flex-shrink: 0; background: currentColor; border-radius: 50%; animation: recording-pulse 1.2s ease-in-out infinite; }
+@keyframes recording-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }
+.voice-waveform { display: flex; align-items: center; gap: 3px; height: 28px; flex: 1; min-width: 100px; }
+.voice-waveform-bar { flex: 1; height: 100%; border-radius: 999px; background: var(--imet-ink); opacity: 0.85; transform-origin: center; transition: transform 75ms linear; }
 .detail-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-block: 24px; }
 .person-image-control { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px; border: 1px solid var(--imet-line); border-radius: 8px; background: var(--imet-surface); }
 .person-image-control > div:first-child { flex: 1 1 240px; }

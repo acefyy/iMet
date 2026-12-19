@@ -101,6 +101,14 @@
   z-index: 1;
 }
 .memory-note { position: relative; }
+.memory-note .imet-sticky-note__face {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 27px,
+    color-mix(in srgb, var(--imet-note-edge) 32%, transparent) 27px 28px
+  );
+  background-position: 0 18px;
+}
 .memory-note h2 { font-size: 14px; font-weight: 650; margin-bottom: 12px; text-wrap: initial; }
 .memory-note p { line-height: 1.65; overflow-wrap: anywhere; }
 .memory-note [lang=ur] { line-height: 1.9; font-family: var(--font-arabic); text-align: right; }

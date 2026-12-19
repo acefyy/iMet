@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { Caveat, IBM_Plex_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { Footer } from "@/components/shell/footer";
 import { ThemeIcons } from "@/components/shell/theme-icons";
@@ -11,6 +12,8 @@ import "@/styles/globals.css";
 
 const geist = localFont({ src: "../public/fonts/geist-variable.ttf", variable: "--font-geist", weight: "100 900", display: "swap" });
 const bricolage = localFont({ src: "../public/fonts/bricolage-grotesque-variable.ttf", variable: "--font-bricolage", weight: "200 800", display: "swap" });
+const caveat = Caveat({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-caveat", display: "swap" });
+const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex-mono", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "iMet | Keep more than a name.", template: "%s | iMet" },
@@ -36,7 +39,7 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" suppressHydrationWarning className={`${geist.variable} ${bricolage.variable}`}>
+  return <html lang="en" suppressHydrationWarning className={`${geist.variable} ${bricolage.variable} ${caveat.variable} ${plexMono.variable}`}>
     <body><Providers>
       <ThemeIcons />
       <a className="skip-link" href="#main">Skip to content</a>

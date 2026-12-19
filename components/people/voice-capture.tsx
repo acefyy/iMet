@@ -9,6 +9,8 @@ import { encodePcm, PCM_SAMPLE_RATE, RECORDING_SECONDS } from "@/lib/domain/voic
 export const MAX_RECORDING_SECONDS = RECORDING_SECONDS;
 const MAX_RECORDING_BYTES = 7_500_000;
 const RECORDING_MIME_TYPES = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/webm"];
+const WAVEFORM_BARS = 28;
+const IDLE_LEVELS = Array.from({ length: WAVEFORM_BARS }, () => 0.16);
 
 export function formatRecordingTime(seconds: number) {
   const safeSeconds = Number.isFinite(seconds) ? Math.min(MAX_RECORDING_SECONDS, Math.max(0, Math.floor(seconds))) : 0;
@@ -32,9 +34,12 @@ export function VoiceCapture({ onTranscriptChange, onTranscriptReady, initialTra
   const [recordingBlob, setRecordingBlob] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [transcript, setTranscript] = useState(initialTranscript);
+  const [levels, setLevels] = useState<number[]>(IDLE_LEVELS);
   const [error, setError] = useState("");
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserFrameRef = useRef<number | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const recordedBytesRef = useRef(0);
   const startedAtRef = useRef(0);
@@ -44,6 +49,15 @@ export function VoiceCapture({ onTranscriptChange, onTranscriptReady, initialTra
   const transcriptionRequestRef = useRef<AbortController | null>(null);
 
   const releaseMicrophone = useCallback(() => {
+    if (analyserFrameRef.current !== null) {
+      cancelAnimationFrame(analyserFrameRef.current);
+      analyserFrameRef.current = null;
+    }
+    if (audioContextRef.current) {
+      void audioContextRef.current.close().catch(() => {});
+      audioContextRef.current = null;
+    }
+    setLevels(IDLE_LEVELS);
     for (const track of streamRef.current?.getTracks() ?? []) track.stop();
     streamRef.current = null;
   }, []);
@@ -192,6 +206,31 @@ export function VoiceCapture({ onTranscriptChange, onTranscriptReady, initialTra
       startedAtRef.current = Date.now();
       setElapsedSeconds(0);
       setRecording(true);
+      if (typeof AudioContext !== "undefined") {
+        try {
+          const context = new AudioContext();
+          audioContextRef.current = context;
+          const source = context.createMediaStreamSource(stream);
+          const analyser = context.createAnalyser();
+          analyser.fftSize = 64;
+          analyser.smoothingTimeConstant = 0.72;
+          source.connect(analyser);
+          const bins = new Uint8Array(analyser.frequencyBinCount);
+          const sample = () => {
+            if (!mountedRef.current || !audioContextRef.current) return;
+            analyser.getByteFrequencyData(bins);
+            const next = Array.from({ length: WAVEFORM_BARS }, (_, index) => {
+              const binIndex = Math.min(bins.length - 1, Math.floor((index / WAVEFORM_BARS) * bins.length));
+              return Math.max(0.16, Math.min(1, bins[binIndex] / 210));
+            });
+            setLevels(next);
+            analyserFrameRef.current = requestAnimationFrame(sample);
+          };
+          analyserFrameRef.current = requestAnimationFrame(sample);
+        } catch {
+          // Waveform visualization is optional; recording still continues.
+        }
+      }
     } catch {
       releaseMicrophone();
       if (mountedRef.current) {
@@ -277,7 +316,12 @@ export function VoiceCapture({ onTranscriptChange, onTranscriptReady, initialTra
 
     {recording && <div className="recording-state" data-recording="true">
       <span className="recording-dot" aria-hidden="true" />
-      <span role="timer" aria-label={`Recording time ${formatRecordingTime(elapsedSeconds)}`}>{formatRecordingTime(elapsedSeconds)} / 01:00</span>
+      <div className="voice-waveform" aria-hidden="true">
+        {levels.map((level, index) => (
+          <span key={index} className="voice-waveform-bar" style={{ transform: `scaleY(${level.toFixed(2)})` }} />
+        ))}
+      </div>
+      <span className="stamp-meta" role="timer" aria-label={`Recording time ${formatRecordingTime(elapsedSeconds)}`}>{formatRecordingTime(elapsedSeconds)} / 01:00</span>
     </div>}
 
     {starting && <p className="form-hint" role="status">Waiting for microphone permission. You can allow or block access in your browser.</p>}

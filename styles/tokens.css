@@ -46,6 +46,8 @@
   --imet-clear: transparent;
   --font-body: var(--font-geist), "Noto Sans Arabic", Arial, sans-serif;
   --font-display: var(--font-bricolage), sans-serif;
+  --font-hand: var(--font-caveat), cursive;
+  --font-stamp: var(--font-plex-mono), ui-monospace, monospace;
   --font-arabic: "Noto Sans Arabic", Arial, sans-serif;
   --control-radius: 8px;
   --badge-radius: 10px;

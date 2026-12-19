@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { RiAddLine, RiFolderUserLine, RiSparklingLine, RiStarLine } from "@remixicon/react";
+import { RiAddLine, RiFolderUserLine, RiLayoutGridLine, RiSparklingLine, RiStackLine, RiStarLine } from "@remixicon/react";
 import { MemorySearch } from "@/components/ui/memory-search";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Tabs, TabList, Tab, TabPanel } from "@/components/base/tabs/tabs";
@@ -10,6 +10,7 @@ import { AppButton, AppLink } from "@/components/ui/actions";
 import { useDemo } from "@/components/demo/demo-provider";
 import { StorageError } from "@/components/demo/demo-notice";
 import { PersonCard } from "@/components/people/person-card";
+import { PeopleStack } from "@/components/people/people-stack";
 import { findPeople } from "@/lib/domain/search";
 import { describeCriteria, interpretPeople, type InterpretationCriteria, type InterpretedPerson } from "@/lib/domain/interpretation";
 import type { PersonSummary, CollectionView, SortOrder } from "@/lib/domain/person";
@@ -54,6 +55,7 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
   const [composing, setComposing] = useState(false);
   const [filterCity, setFilterCity] = useState("");
   const [filterTag, setFilterTag] = useState("");
+  const [layoutMode, setLayoutMode] = useState<"grid" | "stack">("grid");
   const input = useRef<HTMLInputElement>(null);
   const pagination = useRef<HTMLElement>(null);
   const statusMessage = useRef<HTMLParagraphElement>(null);
@@ -239,12 +241,20 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
       <Tabs selectedKey={view} onSelectionChange={(key) => { if (key === "all" || key === "favorites") updateOptions(key, sort); }} className="collection-tab-root">
         <div className="collection-toolbar">
           <TabList aria-label="Collection view" className="collection-tabs"><Tab id="all" className="collection-tab" icon={RiFolderUserLine} count={people.length}>All people</Tab><Tab id="favorites" className="collection-tab" icon={RiStarLine} count={people.filter((person) => person.favorite).length}>Favorites</Tab></TabList>
-          <div className="collection-sort"><Select label="Sort by" selectedKey={sort} onSelectionChange={(key) => { if (key === "added" || key === "met" || key === "name") updateOptions(view, key); }}><SelectItem id="added">Recently added</SelectItem><SelectItem id="met">Recently met</SelectItem><SelectItem id="name">Name</SelectItem></Select></div>
+          <div className="collection-toolbar-actions">
+            <div className="layout-switch" role="group" aria-label="Layout mode">
+              <AppButton type="button" variant={layoutMode === "grid" ? "primary" : "secondary"} size="small" leadingIcon={RiLayoutGridLine} aria-pressed={layoutMode === "grid"} onClick={() => setLayoutMode("grid")}>Grid</AppButton>
+              <AppButton type="button" variant={layoutMode === "stack" ? "primary" : "secondary"} size="small" leadingIcon={RiStackLine} aria-pressed={layoutMode === "stack"} onClick={() => setLayoutMode("stack")}>Stack</AppButton>
+            </div>
+            <div className="collection-sort"><Select label="Sort by" selectedKey={sort} onSelectionChange={(key) => { if (key === "added" || key === "met" || key === "name") updateOptions(view, key); }}><SelectItem id="added">Recently added</SelectItem><SelectItem id="met">Recently met</SelectItem><SelectItem id="name">Name</SelectItem></Select></div>
+          </div>
         </div>
         {(["all", "favorites"] as const).map((tab) => <TabPanel key={tab} id={tab}>
           <p ref={statusMessage} tabIndex={-1} id="people-results" className="result-count collection-result-count" role="status" aria-live="polite">{searching ? "Searching…" : `${matches.length ? `${firstIndex + 1}–${firstIndex + visible.length} of ` : ""}${matches.length} ${matches.length === 1 ? "person" : "people"}${activeInterpretation ? " found from memory" : committedQuery.trim() ? " found" : filterCity || filterTag ? " match these filters" : view === "favorites" ? " in favorites" : " in this collection"}`}</p>
           {remoteSearch && currentRemoteStatus === "error" && <div className="empty-state" role="alert"><p>{remoteError ?? "Your search could not be completed."}</p><AppButton variant="secondary" onClick={() => setSearchRevision((revision) => revision + 1)}>Try search again</AppButton></div>}
-          {searching || (remoteSearch && currentRemoteStatus === "error") ? null : visible.length ? <>
+          {searching || (remoteSearch && currentRemoteStatus === "error") ? null : visible.length ? layoutMode === "stack" ? (
+            <PeopleStack people={matches} basePath={basePath} onToggle={source ? toggleFavorite : undefined} />
+          ) : <>
             <ul className="people-grid" aria-busy={searching}>{visible.map((person) => <PersonCard key={person.id} person={person} query={committedQuery} reasons={reasonPersonIds?.has(person.id) ? activeInterpretation?.results.find((item) => item.person.id === person.id)?.reasons : undefined} basePath={basePath} onToggle={source ? toggleFavorite : undefined} />)}</ul>
             {currentPage > 1 && <p className="page-position">Page {currentPage} of {totalPages}</p>}
             {totalPages > 1 && <Pagination ref={pagination} aria-label="Collection pages" className="collection-pagination"><PaginationContent>

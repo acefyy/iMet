@@ -27,7 +27,7 @@
 .imet-lanyard__back-label { font: 600 24px/1.2 var(--font-display); }
 .imet-lanyard__back p { font: 400 16px/1.6 var(--font-body); }
 .imet-lanyard__back-brand { margin-top: auto; font: 600 20px/1 var(--font-display); }
-.imet-lanyard--compact .imet-lanyard__stage { height: 400px; }
+.imet-lanyard--compact .imet-lanyard__stage { height: 480px; }
 .imet-lanyard--compact .imet-lanyard__fallback .static-badge { width: 240px; min-height: 280px; padding: 24px; }
 .imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-initials { font-size: 28px; margin-block: 8px 16px; }
 .imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-name { font-size: 24px; }

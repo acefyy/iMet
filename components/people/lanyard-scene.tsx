@@ -56,47 +56,48 @@ async function badgeImages(person: DemoPerson): Promise<BadgeImages> {
   const body = tokens.getPropertyValue("--font-geist").trim() || "sans-serif";
   const face = (back: boolean) => {
     const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 1440;
+    canvas.width = 1536;
+    canvas.height = 2160;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Badge printing is unavailable");
+    ctx.scale(1.5, 1.5);
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, 1024, 1440);
     ctx.fillStyle = ink;
     ctx.textBaseline = "top";
-    const margin = 88;
+    const margin = 84;
     if (back) {
-      ctx.font = `600 60px ${heading}`;
-      const nameHeight = wrapText(ctx, person.name, margin, 210, 848, 70, 2);
-      ctx.font = `550 30px ${body}`;
-      ctx.fillText("How you know them", margin, 250 + nameHeight);
-      ctx.font = `400 40px ${body}`;
-      const memoryTop = 310 + nameHeight;
+      ctx.font = `600 62px ${heading}`;
+      const nameHeight = wrapText(ctx, person.name, margin, 200, 856, 72, 2);
+      ctx.font = `600 32px ${body}`;
+      ctx.fillText("How you know them", margin, 244 + nameHeight);
+      ctx.font = `500 42px ${body}`;
+      const memoryTop = 304 + nameHeight;
       const rtl = /[\u0600-\u06ff]/u.test(person.memory);
       ctx.direction = rtl ? "rtl" : "ltr";
       ctx.textAlign = rtl ? "right" : "left";
-      wrapText(ctx, person.memory || "No memory saved yet.", rtl ? 936 : margin, memoryTop, 848, 58, 7);
+      wrapText(ctx, person.memory || "No memory saved yet.", rtl ? 940 : margin, memoryTop, 856, 60, 7);
       ctx.direction = "ltr";
       ctx.textAlign = "left";
-      ctx.fillRect(margin, 990, 848, 2);
-      ctx.font = `550 29px ${body}`;
-      ctx.fillText("Where you met", margin, 1020);
-      ctx.font = `400 34px ${body}`;
-      wrapText(ctx, person.place || "Place not recorded", margin, 1066, 848, 43, 2);
-      ctx.font = `400 30px ${body}`;
+      ctx.fillRect(margin, 986, 856, 2);
+      ctx.font = `600 30px ${body}`;
+      ctx.fillText("Where you met", margin, 1018);
+      ctx.font = `500 36px ${body}`;
+      wrapText(ctx, person.place || "Place not recorded", margin, 1066, 856, 46, 2);
+      ctx.font = `500 32px ${body}`;
       const context = [person.metOn ? displayDate(person.metOn) : null, person.introducedBy ? `Through ${person.introducedBy}` : null].filter(Boolean).join(" · ");
-      wrapText(ctx, context, margin, 1170, 848, 40, 2);
+      wrapText(ctx, context, margin, 1172, 856, 42, 2);
     } else {
-      ctx.globalAlpha = 0.12;
+      ctx.globalAlpha = 0.14;
       ctx.beginPath();
-      ctx.roundRect(margin, 180, 848, 430, 75);
+      ctx.roundRect(margin, 176, 856, 430, 75);
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.textAlign = "center";
       if (portrait) {
         const targetX = margin;
-        const targetY = 180;
-        const targetWidth = 848;
+        const targetY = 176;
+        const targetWidth = 856;
         const targetHeight = 430;
         const sourceAspect = portrait.naturalWidth / portrait.naturalHeight;
         const targetAspect = targetWidth / targetHeight;
@@ -111,19 +112,19 @@ async function badgeImages(person: DemoPerson): Promise<BadgeImages> {
         ctx.drawImage(portrait, sourceX, sourceY, sourceWidth, sourceHeight, targetX, targetY, targetWidth, targetHeight);
         ctx.restore();
       } else {
-        ctx.font = `600 128px ${heading}`;
-        ctx.fillText(initials(person.name), 512, 331);
+        ctx.font = `600 132px ${heading}`;
+        ctx.fillText(initials(person.name), 512, 326);
       }
       ctx.textAlign = "left";
-      ctx.font = `600 76px ${heading}`;
-      const height = wrapText(ctx, person.name, margin, 670, 848, 84, 3);
-      ctx.font = `400 41px ${body}`;
-      const roleHeight = person.role ? wrapText(ctx, person.role, margin, 698 + height, 848, 52, 2) : 0;
-      ctx.font = `400 34px ${body}`;
-      if (person.city) wrapText(ctx, person.city, margin, 726 + height + roleHeight, 848, 44, 1);
+      ctx.font = `700 80px ${heading}`;
+      const height = wrapText(ctx, person.name, margin, 660, 856, 88, 3);
+      ctx.font = `500 44px ${body}`;
+      const roleHeight = person.role ? wrapText(ctx, person.role, margin, 690 + height, 856, 56, 2) : 0;
+      ctx.font = `500 36px ${body}`;
+      if (person.city) wrapText(ctx, person.city, margin, 720 + height + roleHeight, 856, 46, 1);
       if (person.phone) {
-        ctx.font = `550 34px ${body}`;
-        ctx.fillText(displayPhone(person.phone), margin, 1190);
+        ctx.font = `600 36px ${body}`;
+        ctx.fillText(displayPhone(person.phone), margin, 1188);
       }
     }
     ctx.drawImage(symbol, margin, 1300, 70, 70);
@@ -157,5 +158,5 @@ export default function LanyardScene({ person, compact, flipped, onFlip, onReady
   }, [person.name, person.role, person.city, person.phone, person.color, person.imageKey, person.memory, person.place, person.metOn, person.introducedBy]);
   useEffect(() => { if (error) onFailure(); }, [error, onFailure]);
   if (!images || error) return null;
-  return <Lanyard frontImage={images.front} backImage={images.back} strapImage={images.strap} cardColor={images.color} strapColor={images.ink} finish="matte" cornerRadius={0.3} size={compact ? 0.62 : 0.76} strapLength={compact ? 0.28 : 0.08} breeze={0} damping={0.65} flipped={flipped} onFlip={onFlip} onReady={onReady} onFailure={onFailure} />;
+  return <Lanyard frontImage={images.front} backImage={images.back} strapImage={images.strap} cardColor={images.color} strapColor={images.ink} finish="matte" cornerRadius={0.3} size={compact ? 0.74 : 0.82} strapLength={compact ? 0.24 : 0.08} breeze={0} damping={0.65} flipped={flipped} onFlip={onFlip} onReady={onReady} onFailure={onFailure} />;
 }
