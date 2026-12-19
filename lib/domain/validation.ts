@@ -19,6 +19,6 @@ export const personInputSchema = z.object({
 }).strict();
 export type PersonInput = z.output<typeof personInputSchema>;
 export type MemoryInput = z.output<typeof memoryInputSchema>;
-export const usernameSchema = z.string().regex(/^[A-Za-z0-9_]{3,24}$/, "Use 3–24 letters, numbers, or underscores.").transform((value) => value.toLowerCase());
+export const emailSchema = z.string().trim().max(254).toLowerCase().pipe(z.email("Enter a valid email address.")).refine((email) => !email.endsWith(".invalid"), "Enter a real email address.");
 export const passwordSchema = z.string().min(15, "Use at least 15 characters.").max(128);
-export const registrationSchema = z.object({ username: usernameSchema, password: passwordSchema }).strict();
+export const registrationSchema = z.object({ email: emailSchema, password: passwordSchema }).strict();

@@ -32,7 +32,6 @@
 .account-sheet .imet-button, .delete-account-section .imet-button { max-width: 100%; white-space: normal; text-align: center; }
 .capture-layout { display: grid; gap: 32px; margin: 40px 0 64px; align-items: start; }
 .capture-layout .form-sheet { width: 100%; }
-.capture-preview { display: none; }
 .form-two-columns { display: grid; gap: 24px; min-width: 0; }
 .timeline-region { min-width: 0; container-type: inline-size; }
 .detail-heading-actions, .section-heading-row, .detail-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
@@ -47,12 +46,9 @@
 .form-section { border-top: 1px solid var(--imet-line); padding-top: 24px; display: grid; gap: 24px; }
 .capture-tabs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; padding-bottom: 22px; border-bottom: 1px dashed var(--imet-control-line); }
 .capture-tabs .imet-button { padding-inline: 6px; white-space: normal; text-align: center; }
-.capture-preview { text-align: center; }
-.capture-preview .hand-note { font-size: 24px; transform: rotate(-3deg); }
-.capture-preview .lanyard-strap { height: 80px; mask-image: linear-gradient(transparent, black 60%); }
-.capture-preview .static-badge { transform: rotate(3deg); min-height: 310px; }
-.capture-preview .static-badge-brand { margin-top: auto; }
-.capture-preview .static-badge .person-initials { width: 100%; height: auto; aspect-ratio: 2; }
+.capture-preview { text-align: center; min-width: 0; }
+.capture-preview .hand-note { font-size: 22px; transform: rotate(-3deg); }
+.capture-preview .imet-lanyard__visual { text-align: start; }
 .capture-layout .form-section legend { padding: 0; font-size: 26px; letter-spacing: -.025em; }
 @media (max-width: 480px), (min-width: 768px) and (max-width: 880px) {
   .capture-tabs .imet-button { flex-direction: column; font-size: 13px; gap: 4px; padding: 10px 2px; }
@@ -114,16 +110,12 @@
 .timeline-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; color: var(--imet-muted); }
 .timeline-item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .timeline-delete-confirm { padding: 12px; border: 1px solid var(--imet-line); border-radius: 8px; background: var(--imet-surface-muted); display: grid; gap: 12px; }
-.collection-filters { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
-.collection-filters > * { min-width: 0; }
-.collection-filters .imet-select-trigger { min-height: 56px; }
-@media (max-width: 639px) {
-  .collection-filters { gap: 8px; }
-  .collection-filters .imet-select-trigger { min-height: 48px; padding-inline: 8px; }
-}
-.settings-layout { max-width: 760px; margin: 32px auto 64px; display: grid; gap: 32px; }
+.settings-layout { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; max-width: 760px; margin: 32px auto 64px; display: grid; gap: 32px; }
 .settings-layout > header .muted { margin-top: 14px; }
-.settings-section { gap: 22px; }
+.settings-section { min-width: 0; gap: 22px; }
+.settings-section .person-image-picker[hidden] { display: none; }
+.settings-section .person-portrait { position: relative; overflow: hidden; }
+.settings-section .person-portrait img { object-fit: cover; }
 .settings-section:not(.delete-account-section) h2 { width: fit-content; background: var(--imet-pistachio); color: var(--imet-dark-ink); padding: 4px 14px; border-radius: 3px; transform: rotate(-1deg); }
 .settings-section :is(.form-stack, .action-row) > .imet-button { justify-self: start; }
 .settings-section > .imet-button { justify-self: start; }
@@ -146,5 +138,5 @@
 .source-note-disclosure summary { cursor: pointer; font-size: 14px; font-weight: 550; }
 .source-note-disclosure p { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--imet-muted); font-size: 14px; }
 @media (max-width: 520px) { .session-list li { align-items: flex-start; flex-direction: column; } }
-@media (min-width: 768px) { .form-sheet { padding: 40px; } .capture-layout { grid-template-columns: minmax(0, 1fr) 280px; gap: 48px; } .capture-preview { display: grid; gap: 16px; position: sticky; top: 24px; } .form-two-columns { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (min-width: 768px) { .form-sheet { padding: 40px; } .capture-layout { grid-template-columns: minmax(0, 1fr) clamp(264px, 30vw, 384px); gap: clamp(20px, 3vw, 48px); } .capture-preview { position: sticky; top: 24px; } .form-two-columns { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (max-width: 399px) { .form-sheet { padding: 24px 16px; } .account-links { grid-template-columns: minmax(0,1fr); } }

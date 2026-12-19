@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { asc, eq, lte } from "drizzle-orm";
 import { getDb } from "@/lib/server/db";
-import { imageCleanup, people } from "@/lib/server/db/schema";
+import { imageCleanup, people, user } from "@/lib/server/db/schema";
 import { failure, HttpError, json } from "@/lib/server/http";
 import { deletePrivateImage, isManagedImageKey } from "@/lib/server/image-storage";
 
@@ -34,7 +34,9 @@ export async function POST(request: Request) {
           continue;
         }
         try {
-          const [attached] = await tx.select({ id: people.id }).from(people).where(eq(people.imageKey, item.key)).limit(1);
+          const [attached] = item.key.split("/")[2] === "profile"
+            ? await tx.select({ id: user.id }).from(user).where(eq(user.image, item.key)).limit(1)
+            : await tx.select({ id: people.id }).from(people).where(eq(people.imageKey, item.key)).limit(1);
           if (attached) {
             await tx.delete(imageCleanup).where(eq(imageCleanup.key, item.key));
             skipped += 1;

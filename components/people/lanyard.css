@@ -35,8 +35,8 @@
   height: 88px;
   width: 24px;
   padding-top: 28px;
-  mask-image: linear-gradient(transparent, black 58%);
 }
+.imet-lanyard__fallback .lanyard-strap { mask-image: linear-gradient(transparent 6%, black 82%); }
 .imet-lanyard--compact .imet-lanyard__back { width: min(calc(100% - 48px), 280px); min-height: 0; padding: 24px; }
 @media (max-width: 767px) {
   .imet-lanyard__stage { height: 560px; }

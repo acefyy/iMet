@@ -1,9 +1,9 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { ConfigurationError } from "./config";
+import { isManagedImageKey } from "./image-keys";
 
-const IMAGE_KEY_PATTERN = /^private\/[A-Za-z0-9_-]+\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/i;
+export { createImageKey, isManagedImageKey } from "./image-keys";
 let client: S3Client | undefined;
 
 function storageConfig() {
@@ -23,15 +23,6 @@ function getClient() {
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
   });
   return { client, bucket: config.bucket };
-}
-
-export function createImageKey(ownerId: string, personId: string) {
-  const opaqueOwnerId = Buffer.from(ownerId, "utf8").toString("base64url");
-  return `private/${opaqueOwnerId}/${personId}/${randomUUID()}.webp`;
-}
-
-export function isManagedImageKey(key: string) {
-  return IMAGE_KEY_PATTERN.test(key);
 }
 
 export async function putPrivateImage(key: string, bytes: Uint8Array) {

@@ -59,15 +59,38 @@ async function accountRequest(action: string, body: unknown, cookie?: string) {
   }), { params: Promise.resolve({ action }) } satisfies Action);
 }
 
+const inbox = new Map<string, string>();
+const mailTransport = vi.fn(async (target: RequestInfo | URL, init?: RequestInit) => {
+  if (String(target) !== "https://api.resend.com/emails") throw new Error("Unexpected network call");
+  const message = JSON.parse(String(init?.body));
+  const link = message.text.match(/https?:\/\/\S+/)?.[0];
+  if (!link || !link.startsWith(`${baseURL}/api/auth/`)) throw new Error("Missing auth link");
+  inbox.set(message.to, link);
+  return Response.json({ id: randomUUID() });
+});
+
+async function openEmail(email: string) {
+  const link = inbox.get(email);
+  if (!link) throw new Error("No email received");
+  inbox.delete(email);
+  const response = await authRoute.GET(new Request(link));
+  expect(response.status, await response.clone().text()).toBe(302);
+  return new URL(response.headers.get("location")!, baseURL);
+}
+
 async function registerAccount(prefix: string) {
-  const username = `${prefix}_${randomUUID().replaceAll("-", "").slice(0, 8)}`;
-  const response = await accountRequest("register", { username, password: defaultPassword });
-  const data = await response.json() as { recoveryCode?: string; error?: string };
-  expect(response.status, data.error).toBe(201);
-  const cookie = cookieFrom(response);
-  expect(cookie).not.toBe("");
-  expect(data.recoveryCode).toBeTruthy();
-  return { username, cookie, recoveryCode: data.recoveryCode! };
+  const email = `${prefix}_${randomUUID().slice(0, 8)}@example.com`;
+  const credentials = { email, password: defaultPassword };
+  const response = await accountRequest("register", credentials);
+  expect(response.status, await response.clone().text()).toBe(201);
+  expect(cookieFrom(response)).toBe("imet_event=email_signup");
+  expect((await openEmail(email)).href).toBe(`${baseURL}/login?verified=1`);
+  const login = await accountRequest("login", credentials);
+  expect(login.status, await login.clone().text()).toBe(200);
+  const cookie = cookieFrom(login);
+  expect(cookie).toContain("imet_event=email_login");
+  expect(cookie).toContain("session_token");
+  return { email, cookie };
 }
 
 async function savePerson(cookie: string, body: Record<string, unknown>, key = randomUUID()) {
@@ -83,17 +106,148 @@ describe("server API integration with isolated PostgreSQL", () => {
     process.env.DATABASE_URL = "postgresql://imet:test@localhost/imet";
     process.env.BETTER_AUTH_SECRET = "integration-test-secret-that-is-long-enough-for-better-auth";
     process.env.BETTER_AUTH_URL = baseURL;
+    vi.stubEnv("GOOGLE_CLIENT_ID", "test-client");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "test-only");
+    vi.stubEnv("RESEND_API_KEY", "test-only");
+    vi.stubEnv("EMAIL_FROM", "test@example.com");
+    vi.stubGlobal("fetch", mailTransport);
     process.env.CRON_SECRET = "dedicated-image-cleanup-secret";
     mockDatabaseState.database = drizzle(database, { schema });
     closeDatabase = () => database.close();
-    const migration = await readFile(new URL("../drizzle/0000_initial.sql", import.meta.url), "utf8");
+    const journal = JSON.parse(await readFile(new URL("../drizzle/meta/_journal.json", import.meta.url), "utf8"));
+    const scripts = await Promise.all(journal.entries.map(({ tag }: { tag: string }) => readFile(new URL(`../drizzle/${tag}.sql`, import.meta.url), "utf8")));
+    const migration = scripts.join("--> statement-breakpoint");
     for (const statement of migration.split("--> statement-breakpoint").map((value) => value.trim()).filter(Boolean)) {
       await database.exec(statement);
     }
   });
 
   afterAll(async () => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     await closeDatabase?.();
+  });
+
+  it("rejects usernames and placeholders, normalizes email and requires verification", async () => {
+    const email = "signup@example.com";
+    const input = { email: "  Signup@Example.com ", password: defaultPassword };
+    for (const action of ["register", "login"]) {
+      expect((await accountRequest(action, { username: "legacy", password: defaultPassword })).status).toBe(400);
+      expect((await accountRequest(action, { ...input, email: "old@account.invalid" })).status).toBe(400);
+    }
+    expect((await accountRequest("register", input)).status).toBe(201);
+    expect((await accountRequest("login", input)).status).toBe(403);
+    inbox.delete(email);
+    expect((await accountRequest("resend", { email })).status).toBe(200);
+    await openEmail(email);
+    expect((await accountRequest("login", input)).status).toBe(200);
+    expect((await accountRequest("register", input)).status).toBe(201);
+    expect(inbox.has(email)).toBe(false);
+  });
+
+  it("reports failed email delivery and permits retry", async () => {
+    const email = "retry@example.com";
+    mailTransport.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    expect((await accountRequest("register", { email, password: defaultPassword })).status).toBe(503);
+    expect((await accountRequest("resend", { email })).status).toBe(200);
+    expect((await openEmail(email)).pathname).toBe("/login");
+  });
+
+  let googleClient = 0;
+  async function googleCallback(email?: string, emailVerified = true, sessionCookie?: string) {
+    const response = sessionCookie ? await accountRequest("link-google", {}, sessionCookie) : await authRoute.POST(new Request(`${baseURL}/api/auth/sign-in/social`, {
+      method: "POST", headers: headers({ "x-forwarded-for": `192.0.2.${++googleClient}` }),
+      body: JSON.stringify({ provider: "google", callbackURL: "/people", errorCallbackURL: "/login", disableRedirect: true }),
+    }));
+    expect(response.status, await response.clone().text()).toBe(200);
+    const url = new URL((await response.json()).url);
+    expect(url.hostname).toBe("accounts.google.com");
+    expect(url.searchParams.get("redirect_uri")).toBe(`${baseURL}/api/auth/callback/google`);
+    const params = new URLSearchParams({ state: url.searchParams.get("state")! });
+    if (email) {
+      const { getAuth } = await import("@/lib/server/auth");
+      const provider = (await getAuth().$context).socialProviders.find((item) => item.id === "google");
+      if (!provider) throw new Error("Google is not configured");
+      const id = `fixture-${email}`;
+      vi.spyOn(provider, "validateAuthorizationCode").mockResolvedValueOnce({ accessToken: "fixture" });
+      vi.spyOn(provider, "getUserInfo").mockResolvedValueOnce({
+        user: { email, emailVerified, name: "Test account" }, data: { sub: id, email, email_verified: emailVerified },
+      });
+      params.set("code", "fixture");
+    } else params.set("error", "access_denied");
+    return authRoute.GET(new Request(`${baseURL}/api/auth/callback/google?${params}`, { headers: { cookie: [sessionCookie, cookieFrom(response)].filter(Boolean).join("; ") } }));
+  }
+
+  it("handles cancelling Google sign-in", async () => {
+    const back = await googleCallback();
+    expect(back.headers.get("location")).toContain("/login?error=");
+  });
+
+  it("creates a Google account, signs in again and deletes it without a password", async () => {
+    const email = "google@example.com";
+    const first = await googleCallback(email);
+    expect(first.headers.get("location")).toContain("/people");
+    const second = await googleCallback(email);
+    expect(cookieFrom(first)).toContain("imet_event=google_signup");
+    expect(cookieFrom(second)).toContain("imet_event=google_login");
+    const cookie = cookieFrom(second);
+    const settings = await accountRoute.GET(new Request(`${baseURL}/api/account/account`, { headers: headers({ cookie }) }), { params: Promise.resolve({ action: "account" }) });
+    expect((await settings.json()).user).toMatchObject({ email, hasPassword: false });
+    await accountRequest("recover", { email });
+    expect(inbox.has(email)).toBe(false);
+    expect((await accountRequest("delete-account", {}, cookie)).status).toBe(400);
+    expect((await accountRequest("delete-account", { confirm: true }, cookie)).status).toBe(200);
+    expect((await peopleRoute.GET(new Request(`${baseURL}/api/people`, { headers: headers({ cookie: cookieFrom(first) }) }))).status).toBe(401);
+  });
+
+  it("links Google explicitly only for the matching profile and honors reset preferences", async () => {
+    const owner = await registerAccount("explicit");
+    const saveMail = (resetLinks: boolean) => accountRoute.PUT(new Request(`${baseURL}/api/account/mail`, {
+      method: "PUT", headers: headers({ cookie: owner.cookie }),
+      body: JSON.stringify({ verificationNotices: true, resetNotices: true, resetLinks }),
+    }), { params: Promise.resolve({ action: "mail" }) });
+    expect((await saveMail(false)).status).toBe(400);
+    const mismatch = await googleCallback(`other-${owner.email}`, true, owner.cookie);
+    expect(mismatch.headers.get("location")).toContain("/settings?error=");
+    const linked = await googleCallback(owner.email, true, owner.cookie);
+    expect(linked.headers.get("location")).toContain("/settings?linked=1");
+    expect((await accountRequest("link-google", {}, owner.cookie)).status).toBe(409);
+    expect((await saveMail(false)).status).toBe(200);
+    expect((await accountRequest("recover", { email: owner.email })).status).toBe(200);
+    expect(inbox.has(owner.email)).toBe(false);
+    expect((await saveMail(true)).status).toBe(200);
+    await accountRequest("recover", { email: owner.email });
+    expect(inbox.has(owner.email)).toBe(true);
+    const token = (await openEmail(owner.email)).searchParams.get("token");
+    mailTransport.mockResolvedValueOnce(Response.json({ id: randomUUID() }));
+    expect((await accountRequest("reset", { token, password: "another long test password" })).status).toBe(200);
+    expect(String(mailTransport.mock.calls.at(-1)?.[1]?.body)).toContain("Your iMet password was reset");
+  });
+
+  it("records verification outcomes without sending tokens or email in event data", async () => {
+    const email = `analytics-${randomUUID()}@example.com`;
+    const input = { email, password: defaultPassword };
+    await accountRequest("register", input);
+    const response = await authRoute.GET(new Request(inbox.get(email)!));
+    expect(cookieFrom(response)).toBe("imet_event=email_verified");
+    expect(cookieFrom(await accountRequest("register", input))).toBe("");
+    const invalid = await authRoute.GET(new Request(`${baseURL}/api/auth/verify-email?token=invalid&callbackURL=/login`));
+    expect(cookieFrom(invalid)).toBe("imet_event=email_verification_failed");
+  });
+
+  it("only links verified addresses and keeps the original collection", async () => {
+    const email = "linking@example.com";
+    const input = { email, password: defaultPassword };
+    await accountRequest("register", input);
+    expect((await googleCallback(email)).headers.get("location")).toContain("/login?error=");
+    await openEmail(email);
+    expect((await googleCallback(email, false)).headers.get("location")).toContain("/login?error=");
+    const login = await accountRequest("login", input);
+    await savePerson(cookieFrom(login), { name: "Saved before linking" });
+    const cookie = cookieFrom(await googleCallback(email));
+    const collection = await peopleRoute.GET(new Request(`${baseURL}/api/people`, { headers: headers({ cookie }) }));
+    expect((await collection.json()).people).toMatchObject([{ name: "Saved before linking" }]);
+    expect((await accountRequest("delete-account", { confirm: true }, cookie)).status).toBe(400);
   });
 
   it("enforces account ownership and serializes only public person fields", async () => {
@@ -218,20 +372,43 @@ describe("server API integration with isolated PostgreSQL", () => {
     expect(after.memory).toBe("First meeting updated");
   });
 
-  it("consumes recovery codes once and revokes every prior session", async () => {
+  it("consumes a reset link once, even concurrently, and revokes previous sessions", async () => {
     const owner = await registerAccount("recover");
-    const [first, second] = await Promise.all([
-      accountRequest("recover", { username: owner.username, recoveryCode: owner.recoveryCode, password: "replacement-password-one" }),
-      accountRequest("recover", { username: owner.username, recoveryCode: owner.recoveryCode, password: "replacement-password-two" }),
-    ]);
-    const outcomes = [first, second];
-    expect(outcomes.filter((response) => response.status === 200)).toHaveLength(1);
-    expect(outcomes.filter((response) => response.status === 400)).toHaveLength(1);
-
+    const sent = await accountRequest("recover", { email: owner.email });
+    const unknown = await accountRequest("recover", { email: "not-registered@example.com" });
+    expect(sent.status).toBe(200);
+    expect(await sent.json()).toEqual(await unknown.json());
+    const callback = await openEmail(owner.email);
+    expect(callback.pathname).toBe("/recover");
+    const token = callback.searchParams.get("token");
+    expect(token).toBeTruthy();
+    const password = "replacement-password-one";
+    const outcomes = await Promise.all([accountRequest("reset", { token, password }), accountRequest("reset", { token, password })]);
+    expect(outcomes.map((response) => response.status).sort()).toEqual([200, 400]);
     const oldSession = await peopleRoute.GET(new Request(`${baseURL}/api/people`, { headers: headers({ cookie: owner.cookie }) }));
     expect(oldSession.status).toBe(401);
-    const reused = await accountRequest("recover", { username: owner.username, recoveryCode: owner.recoveryCode, password: "replacement-password-three" });
-    expect(reused.status).toBe(400);
+    expect((await accountRequest("reset", { token, password })).status).toBe(400);
+    expect((await accountRequest("login", { email: owner.email, password })).status).toBe(200);
+  });
+
+  it("changes the display name and moves the account to a verified new email", async () => {
+    const owner = await registerAccount("profile");
+    const renamed = await accountRequest("display-name", { displayName: "Renamed Person" }, owner.cookie);
+    expect(renamed.status).toBe(200);
+    const settings = await accountRoute.GET(new Request(`${baseURL}/api/account/account`, { headers: headers({ cookie: owner.cookie }) }), { params: Promise.resolve({ action: "account" }) });
+    expect((await settings.json() as { user: { displayName: string } }).user.displayName).toBe("Renamed Person");
+
+    const taken = await registerAccount("taken");
+    expect((await accountRequest("email", { newEmail: taken.email }, owner.cookie)).status).toBe(200);
+    expect(inbox.has(taken.email)).toBe(false);
+
+    const next = "moved@example.com";
+    expect((await accountRequest("email", { newEmail: next }, owner.cookie)).status).toBe(200);
+    expect((await openEmail(next)).href).toBe(`${baseURL}/login?verified=1`);
+    expect((await accountRequest("login", { email: owner.email, password: defaultPassword })).status).toBe(401);
+    expect((await accountRequest("login", { email: next, password: defaultPassword })).status).toBe(200);
+    const collection = await peopleRoute.GET(new Request(`${baseURL}/api/people`, { headers: headers({ cookie: owner.cookie }) }));
+    expect(collection.status).toBe(200);
   });
 
   it("reads account settings and updates owner-scoped preferences with the stable contract", async () => {
@@ -240,7 +417,7 @@ describe("server API integration with isolated PostgreSQL", () => {
     const accountContext = { params: Promise.resolve({ action: "account" }) } satisfies Action;
     const settingsContext = { params: Promise.resolve({ action: "settings" }) } satisfies Action;
     const before = await accountRoute.GET(new Request(`${baseURL}/api/account/account`, { headers: headers({ cookie: owner.cookie }) }), accountContext);
-    const initial = await before.json() as { user: { username: string; createdAt: string }; settings: { appearance: string; pauseMotion: boolean } };
+    const initial = await before.json() as { user: { email: string; createdAt: string }; settings: { appearance: string; pauseMotion: boolean } };
     const update = await accountRoute.PUT(new Request(`${baseURL}/api/account/settings`, {
       method: "PUT",
       headers: headers({ cookie: owner.cookie }),
@@ -256,7 +433,7 @@ describe("server API integration with isolated PostgreSQL", () => {
     }), settingsContext);
 
     expect(before.status).toBe(200);
-    expect(initial.user).toMatchObject({ username: owner.username });
+    expect(initial.user).toMatchObject({ email: owner.email, hasPassword: true });
     expect(Number.isNaN(Date.parse(initial.user.createdAt))).toBe(false);
     expect(initial.settings).toEqual({ appearance: "system", pauseMotion: false });
     expect(update.status).toBe(200);
@@ -265,22 +442,22 @@ describe("server API integration with isolated PostgreSQL", () => {
     expect(invalid.status).toBe(400);
   });
 
-  it("exports an account without leaking synthetic email or database ownership fields", async () => {
+  it("exports an account with its email but no database ownership fields", async () => {
     const owner = await registerAccount("export");
     await savePerson(owner.cookie, { name: "Exported memory", memory: "A shared story" });
     const response = await accountRoute.GET(new Request(`${baseURL}/api/account/export`, { headers: headers({ cookie: owner.cookie }) }), { params: Promise.resolve({ action: "export" }) } satisfies Action);
     const result = await response.json() as { account: Record<string, unknown>; people: Array<Record<string, unknown>> };
 
     expect(response.status).toBe(200);
-    expect(result.account).toMatchObject({ username: owner.username });
-    expect(result.account).not.toHaveProperty("email");
+    expect(result.account).toMatchObject({ email: owner.email });
+    expect(result.account).not.toHaveProperty("username");
     expect(result.people[0]).toMatchObject({ name: "Exported memory", memory: "A shared story" });
     expect(result.people[0]).not.toHaveProperty("ownerId");
   });
 
   it("revokes a selected other session without exposing its token", async () => {
     const owner = await registerAccount("sessions");
-    const login = await accountRequest("login", { username: owner.username, password: defaultPassword });
+    const login = await accountRequest("login", { email: owner.email, password: defaultPassword });
     const secondCookie = cookieFrom(login);
     const listed = await accountRoute.GET(new Request(`${baseURL}/api/account/sessions`, { headers: headers({ cookie: owner.cookie }) }), { params: Promise.resolve({ action: "sessions" }) } satisfies Action);
     const sessions = (await listed.json() as { sessions: Array<{ id: string; current: boolean; [key: string]: unknown }> }).sessions;
@@ -307,9 +484,9 @@ describe("server API integration with isolated PostgreSQL", () => {
     await database.query("UPDATE person SET image_key = $1 WHERE id = $2", ["account-image-fixture", introducer.id]);
     await savePerson(other.cookie, { name: "Other-owned" });
     const response = await accountRequest("delete-account", { password: defaultPassword }, owner.cookie);
-    const accountCount = await database.query("SELECT COUNT(*)::int AS count FROM \"user\" WHERE username = $1", [owner.username]);
-    const otherPeople = await database.query("SELECT COUNT(*)::int AS count FROM person WHERE owner_id = (SELECT id FROM \"user\" WHERE username = $1)", [other.username]);
-    const ownerMemories = await database.query("SELECT COUNT(*)::int AS count FROM memory WHERE owner_id = (SELECT id FROM \"user\" WHERE username = $1)", [owner.username]);
+    const accountCount = await database.query("SELECT COUNT(*)::int AS count FROM \"user\" WHERE email = $1", [owner.email]);
+    const otherPeople = await database.query("SELECT COUNT(*)::int AS count FROM person WHERE owner_id = (SELECT id FROM \"user\" WHERE email = $1)", [other.email]);
+    const ownerMemories = await database.query("SELECT COUNT(*)::int AS count FROM memory WHERE owner_id = (SELECT id FROM \"user\" WHERE email = $1)", [owner.email]);
     const imageQueue = await database.query("SELECT key FROM image_cleanup WHERE key = $1", ["account-image-fixture"]);
     const otherCollection = await peopleRoute.GET(new Request(`${baseURL}/api/people`, { headers: headers({ cookie: other.cookie }) }));
 

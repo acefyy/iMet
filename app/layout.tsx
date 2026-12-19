@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Caveat, IBM_Plex_Mono } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
+import { SiteAnalytics } from "@/components/shell/site-analytics";
 import { Footer } from "@/components/shell/footer";
 import { ThemeIcons } from "@/components/shell/theme-icons";
 import { Providers } from "@/components/shell/providers";
@@ -46,7 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <DemoNotice /><Header /><ConnectionStatus />
       <main id="main" className="page-width">{children}</main>
       <Footer />
-      <Analytics />
+      <SiteAnalytics />
     </Providers></body>
   </html>;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { RiAddLine, RiFolderUserLine, RiLayoutGridLine, RiSparklingLine, RiStackLine, RiStarLine } from "@remixicon/react";
+import { RiAddLine, RiEqualizerLine, RiFolderUserLine, RiLayoutGridLine, RiSparklingLine, RiStackLine, RiStarLine } from "@remixicon/react";
 import { MemorySearch } from "@/components/ui/memory-search";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Tabs, TabList, Tab, TabPanel } from "@/components/base/tabs/tabs";
@@ -55,6 +55,8 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
   const [composing, setComposing] = useState(false);
   const [filterCity, setFilterCity] = useState("");
   const [filterTag, setFilterTag] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = [filterCity, filterTag, sort !== "added"].filter(Boolean).length;
   const [layoutMode, setLayoutMode] = useState<"grid" | "stack">("grid");
   const input = useRef<HTMLInputElement>(null);
   const pagination = useRef<HTMLElement>(null);
@@ -220,19 +222,20 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
     </section>
     {status === "loading" ? <CollectionLoading /> : status === "error" ? <section className="empty-state"><h2>Your collection could not open.</h2><p>{source?.error ?? remoteError ?? "Your saved data has not been replaced. Use the options above to try again."}</p>{source?.retry && <AppButton variant="secondary" onClick={source.retry}>Try again</AppButton>}</section> : <>
       <section className="search-region" aria-label="Search your people">
-        <div className="collection-search">
-          <div className="search-box" onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}>
-            <div className="memory-search-row">
-              <MemorySearch label="Who do you remember?" value={query} onChange={(value) => { setQuery(value); setInterpretError(null); if (activeInterpretation) clearInterpretation(); }} inputRef={input} onClear={clearSearch} onEnter={() => { void runInterpretation(); }} />
-              <AppButton type="button" leadingIcon={RiSparklingLine} disabled={!query.trim() || interpretStatus === "loading" || searching} onClick={() => { void runInterpretation(); }}>{interpretStatus === "loading" ? "Finding…" : "Find from memory"}</AppButton>
-            </div>
-          </div>
-          {!source && <div className="search-examples"><span>Try a detail:</span>{["Shopify", "Hassan", "Islamabad"].map((example) => <AppButton variant="secondary" className="example-label" key={example} aria-pressed={query === example} onClick={() => { clearInterpretation(); setQuery(example); input.current?.focus(); }}>{example}</AppButton>)}</div>}
-          <p className="search-help">Type a detail, or press Enter to describe someone.</p>
-          {interpretError && <p className="memory-search-note" role="alert">{interpretError} Ordinary search still works above.</p>}
-          {activeInterpretation && <p className="memory-search-note" role="status">Memory search interpreted this as: {describeCriteria(activeInterpretation.criteria).join(", ") || "no clear search terms"}. <AppButton type="button" variant="ghost" size="small" onClick={clearInterpretation}>Clear memory search</AppButton></p>}
+        <div className="memory-search-row" onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}>
+          <MemorySearch label="Who do you remember?" value={query} onChange={(value) => { setQuery(value); setInterpretError(null); if (activeInterpretation) clearInterpretation(); }} inputRef={input} onClear={clearSearch} onEnter={() => { void runInterpretation(); }} />
+          {query.trim() && <AppButton type="button" className="interpret-action" leadingIcon={RiSparklingLine}
+            disabled={interpretStatus === "loading" || searching} onClick={() => { void runInterpretation(); }}>
+            {interpretStatus === "loading" ? "Finding…" : "Find from memory"}
+          </AppButton>}
+          <AppButton variant="secondary" className="filter-toggle" leadingIcon={RiEqualizerLine}
+            aria-expanded={filtersOpen} aria-controls="collection-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+            Filters &amp; sort{activeFilters > 0 && ` (${activeFilters})`}
+          </AppButton>
         </div>
-        <div className="collection-filters" aria-label="Filter your people">
+        {interpretError && <p className="memory-search-note" role="alert">{interpretError} Ordinary search still works above.</p>}
+        {activeInterpretation && <p className="memory-search-note" role="status">Memory search interpreted this as: {describeCriteria(activeInterpretation.criteria).join(", ") || "no clear search terms"}. <AppButton type="button" variant="ghost" size="small" onClick={clearInterpretation}>Clear memory search</AppButton></p>}
+        <div id="collection-filters" className="collection-filters" hidden={!filtersOpen}>
           <Select label="City" selectedKey={filterCity ? `city-option-value:${encodeURIComponent(filterCity)}` : "city-option:all"} onSelectionChange={(key) => { const next = typeof key === "string" && key.startsWith("city-option-value:") ? decodeURIComponent(key.slice("city-option-value:".length)) : ""; setFilterCity(next); setPage(1); }}>
             <SelectItem id="city-option:all">All cities</SelectItem>
             {cities.map((city) => <SelectItem key={city} id={`city-option-value:${encodeURIComponent(city)}`}>{city}</SelectItem>)}
@@ -241,6 +244,10 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
             <SelectItem id="tag-option:all">All tags</SelectItem>
             {tags.map((tag) => <SelectItem key={tag} id={`tag-option-value:${encodeURIComponent(tag)}`}>{tag}</SelectItem>)}
           </Select>
+          <Select label="Sort by" selectedKey={sort} onSelectionChange={(key) => { if (key === "added" || key === "met" || key === "name") updateOptions(view, key); }}><SelectItem id="added">Recently added</SelectItem><SelectItem id="met">Recently met</SelectItem><SelectItem id="name">Name</SelectItem></Select>
+          {activeFilters > 0 && <AppButton variant="ghost" onClick={() => {
+            setFilterCity(""); setFilterTag(""); updateOptions(view, "added");
+          }}>Reset filters</AppButton>}
         </div>
       </section>
       <Tabs selectedKey={view} onSelectionChange={(key) => { if (key === "all" || key === "favorites") updateOptions(key, sort); }} className="collection-tab-root">
@@ -248,14 +255,13 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
           <TabList aria-label="Collection view" className="collection-tabs"><Tab id="all" className="collection-tab" icon={RiFolderUserLine} count={people.length}>All people</Tab><Tab id="favorites" className="collection-tab" icon={RiStarLine} count={people.filter((person) => person.favorite).length}>Favorites</Tab></TabList>
           <div className="collection-toolbar-actions">
             <div className="layout-switch" role="group" aria-label="Layout mode">
-              <AppButton type="button" variant={layoutMode === "grid" ? "primary" : "secondary"} size="small" leadingIcon={RiLayoutGridLine} aria-pressed={layoutMode === "grid"} onClick={() => setLayoutMode("grid")}>Grid</AppButton>
-              <AppButton type="button" variant={layoutMode === "stack" ? "primary" : "secondary"} size="small" leadingIcon={RiStackLine} aria-pressed={layoutMode === "stack"} onClick={() => setLayoutMode("stack")}>Stack</AppButton>
+              <AppButton type="button" variant={layoutMode === "grid" ? "primary" : "ghost"} iconOnly aria-label="Grid" title="Grid" leadingIcon={RiLayoutGridLine} aria-pressed={layoutMode === "grid"} onClick={() => setLayoutMode("grid")} />
+              <AppButton type="button" variant={layoutMode === "stack" ? "primary" : "ghost"} iconOnly aria-label="Stack" title="Stack" leadingIcon={RiStackLine} aria-pressed={layoutMode === "stack"} onClick={() => setLayoutMode("stack")} />
             </div>
-            <div className="collection-sort"><Select label="Sort by" selectedKey={sort} onSelectionChange={(key) => { if (key === "added" || key === "met" || key === "name") updateOptions(view, key); }}><SelectItem id="added">Recently added</SelectItem><SelectItem id="met">Recently met</SelectItem><SelectItem id="name">Name</SelectItem></Select></div>
           </div>
         </div>
         {(["all", "favorites"] as const).map((tab) => <TabPanel key={tab} id={tab}>
-          <p ref={statusMessage} tabIndex={-1} id="people-results" className="result-count collection-result-count" role="status" aria-live="polite">{searching ? "Searching…" : `${matches.length ? `${firstIndex + 1}–${firstIndex + visible.length} of ` : ""}${matches.length} ${matches.length === 1 ? "person" : "people"}${activeInterpretation ? " found from memory" : committedQuery.trim() ? " found" : filterCity || filterTag ? " match these filters" : view === "favorites" ? " in favorites" : " in this collection"}`}</p>
+          <p ref={statusMessage} tabIndex={-1} id="people-results" className="result-count collection-result-count" role="status" aria-live="polite">{searching ? "Searching…" : `${matches.length && layoutMode === "grid" && totalPages > 1 ? `${firstIndex + 1}–${firstIndex + visible.length} of ` : ""}${matches.length} ${matches.length === 1 ? "person" : "people"}${activeInterpretation ? " found from memory" : committedQuery.trim() ? " found" : filterCity || filterTag ? " match these filters" : view === "favorites" ? " in favorites" : " in this collection"}`}</p>
           {remoteSearch && currentRemoteStatus === "error" && <div className="empty-state" role="alert"><p>{remoteError ?? "Your search could not be completed."}</p><AppButton variant="secondary" onClick={() => setSearchRevision((revision) => revision + 1)}>Try search again</AppButton></div>}
           {searching || (remoteSearch && currentRemoteStatus === "error") ? null : visible.length ? layoutMode === "stack" ? (
             <PeopleStack people={matches} basePath={basePath} onToggle={source ? toggleFavorite : undefined} />

@@ -2,7 +2,8 @@
 
 import { Component, Suspense, lazy, useEffect, useId, useState, type ReactNode } from "react";
 import { StaticBadge } from "@/components/people/static-badge";
-import { displayDate, displayPhone, type DemoPerson } from "@/lib/demo/person";
+import { badgeBack } from "./badge-back";
+import { displayPhone, type DemoPerson } from "@/lib/demo/person";
 import { cx } from "@/utils/cx";
 import "./lanyard.css";
 
@@ -39,6 +40,7 @@ export function BadgeLanyard({ person, compact = false, fullSwing = false, class
     return () => { media.removeEventListener("change", update); window.removeEventListener("imet:motion-change", update); };
   }, []);
 
+  const back = badgeBack(person);
   const animate = reducedMotion === false && !failed;
   const showFallback = reducedMotion === true || failed;
   const pending = !showFallback && !ready;
@@ -52,11 +54,10 @@ export function BadgeLanyard({ person, compact = false, fullSwing = false, class
       <div className="imet-lanyard__visual" aria-hidden="true">
         {(showFallback || pending) && <div className="imet-lanyard__fallback">
           {flipped ? <div className="imet-lanyard__back" data-color={person.color}>
-            <span className="imet-lanyard__back-label">How you know {person.name}</span>
-            <p dir="auto">{person.memory || "No memory saved yet."}</p>
-            {person.place && <p dir="auto">{person.place}</p>}
-            {person.metOn && <p>{displayDate(person.metOn)}</p>}
-            {person.introducedBy && <p dir="auto">Through {person.introducedBy}</p>}
+            <span className="imet-lanyard__back-label" dir="auto">{person.name}</span>
+            {back.map(({ label, value }) => <div key={label}>
+              <strong>{label}</strong><p dir="auto">{value}</p>
+            </div>)}
             <span className="imet-lanyard__back-brand">iMet</span>
           </div> : <StaticBadge person={person} />}
         </div>}
@@ -69,7 +70,7 @@ export function BadgeLanyard({ person, compact = false, fullSwing = false, class
     </div>
     <p id={descriptionId} className="sr-only">Click or tap the badge to turn it over. Use Enter or Space with a keyboard. {animate && ready && "Drag to move it."}</p>
     <div className="sr-only" aria-live="polite" aria-atomic="true">
-      {flipped ? <><p>A memory of {person.name}</p><p dir="auto">{person.memory || "No memory saved yet."}</p>{person.place && <p dir="auto">Met at {person.place}</p>}{person.metOn && <p>{displayDate(person.metOn)}</p>}{person.introducedBy && <p>Introduced by {person.introducedBy}</p>}</> : <><p dir="auto">{person.name}</p>{person.role && <p dir="auto">{person.role}</p>}{person.city && <p dir="auto">{person.city}</p>}{person.phone && <p>{displayPhone(person.phone)}</p>}</>}
+      {flipped ? <><p>{person.name}</p>{back.map(({ label, value }) => <p key={label}>{label}: <bdi>{value}</bdi></p>)}</> : <><p dir="auto">{person.name}</p>{person.role && <p dir="auto">{person.role}</p>}{person.city && <p dir="auto">{person.city}</p>}{person.phone && <p>{displayPhone(person.phone)}</p>}</>}
     </div>
   </section>;
 }

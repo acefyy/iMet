@@ -19,10 +19,10 @@ export async function consumeLimits(limits: { key: string; max: number; amount?:
     }
   });
 }
-export async function authLimit(request: Request, action: string, username = "") {
+export async function authLimit(request: Request, action: string, identity = "") {
   const forwarded = process.env.VERCEL
     ? request.headers.get("x-vercel-forwarded-for")
     : request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for");
   const network = forwarded?.split(",").at(-1)?.trim() || "shared";
-  await consumeLimits([{ key: `auth:${action}:network:${privateKey(network)}`, max: 30 }, ...(username ? [{ key: `auth:${action}:user:${privateKey(username)}`, max: 10 }] : [])], String(Math.floor(Date.now() / 600000)));
+  await consumeLimits([{ key: `auth:${action}:network:${privateKey(network)}`, max: 30 }, ...(identity ? [{ key: `auth:${action}:user:${privateKey(identity)}`, max: 10 }] : [])], String(Math.floor(Date.now() / 600000)));
 }

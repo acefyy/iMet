@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Lanyard from "./lanyard-official";
-import { displayDate, displayPhone, initials, type DemoPerson } from "@/lib/demo/person";
+import { badgeBack } from "./badge-back";
+import { displayPhone, initials, type DemoPerson } from "@/lib/demo/person";
 
 interface LanyardSceneProps {
   person: DemoPerson;
@@ -70,25 +71,23 @@ async function badgeImages(person: DemoPerson, compact: boolean): Promise<BadgeI
     const margin = 84;
     if (back) {
       ctx.font = `600 62px ${heading}`;
-      const nameHeight = wrapText(ctx, person.name, margin, 200, 856, 72, 2);
-      ctx.font = `600 32px ${body}`;
-      ctx.fillText("How you know them", margin, 244 + nameHeight);
-      ctx.font = `500 42px ${body}`;
-      const memoryTop = 304 + nameHeight;
-      const rtl = /[\u0600-\u06ff]/u.test(person.memory);
-      ctx.direction = rtl ? "rtl" : "ltr";
-      ctx.textAlign = rtl ? "right" : "left";
-      wrapText(ctx, person.memory || "No memory saved yet.", rtl ? 940 : margin, memoryTop, 856, 60, 7);
-      ctx.direction = "ltr";
-      ctx.textAlign = "left";
-      ctx.fillRect(margin, 986, 856, 2);
-      ctx.font = `600 30px ${body}`;
-      ctx.fillText("Where you met", margin, 1018);
-      ctx.font = `500 36px ${body}`;
-      wrapText(ctx, person.place || "Place not recorded", margin, 1066, 856, 46, 2);
-      ctx.font = `500 32px ${body}`;
-      const context = [person.metOn ? displayDate(person.metOn) : null, person.introducedBy ? `Through ${person.introducedBy}` : null].filter(Boolean).join(" · ");
-      wrapText(ctx, context, margin, 1172, 856, 42, 2);
+      const nameHeight = wrapText(ctx, person.name, margin, 170, 856, 72, 2);
+      const fields = badgeBack(person);
+      const rowHeight = fields.length > 4 ? 180 : 224;
+      let top = 218 + nameHeight;
+      for (const { label, value } of fields) {
+        ctx.fillRect(margin, top, 856, 2);
+        ctx.font = `600 35px ${body}`;
+        ctx.fillText(label, margin, top + 18);
+        ctx.font = `500 48px ${body}`;
+        const rtl = /[֐-ࣿ]/u.test(value);
+        ctx.direction = rtl ? "rtl" : "ltr";
+        ctx.textAlign = rtl ? "right" : "left";
+        wrapText(ctx, value, rtl ? 940 : margin, top + 62, 856, 54, 2);
+        ctx.direction = "ltr";
+        ctx.textAlign = "left";
+        top += rowHeight;
+      }
     } else {
       ctx.globalAlpha = 0.14;
       ctx.beginPath();
@@ -153,12 +152,13 @@ async function badgeImages(person: DemoPerson, compact: boolean): Promise<BadgeI
 export default function LanyardScene({ person, compact, fullSwing, flipped, onFlip, onReady, onFailure }: LanyardSceneProps) {
   const [images, setImages] = useState<BadgeImages | null>(null);
   const [error, setError] = useState(false);
+  const tags = person.tags.join(" · ");
   useEffect(() => {
     let active = true;
     badgeImages(person, compact).then((result) => { if (active) setImages(result); }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [compact, person.name, person.role, person.city, person.phone, person.color, person.imageKey, person.memory, person.place, person.metOn, person.introducedBy]);
+  }, [compact, person.name, person.role, person.city, person.phone, person.color, person.imageKey, person.organization, tags, person.place, person.metOn, person.introducedBy]);
   useEffect(() => { if (error) onFailure(); }, [error, onFailure]);
   if (!images || error) return null;
-  return <Lanyard frontImage={images.front} backImage={images.back} strapImage={images.strap} cardColor={images.color} strapColor={images.ink} finish="matte" cornerRadius={0.3} size={compact ? 0.68 : 0.82} strapLength={compact ? 0.42 : 0.08} fadeStrap={compact} fullSwing={fullSwing} intro={!compact} breeze={0} damping={0.65} flipped={flipped} onFlip={onFlip} onReady={onReady} onFailure={onFailure} />;
+  return <Lanyard frontImage={images.front} backImage={images.back} strapImage={images.strap} cardColor={images.color} strapColor={images.ink} finish="matte" cornerRadius={0.3} size={compact ? 0.68 : 0.82} strapLength={compact ? 0.42 : 0.08} fadeStrap fullSwing={fullSwing} intro={!compact} breeze={0} damping={0.65} flipped={flipped} onFlip={onFlip} onReady={onReady} onFailure={onFailure} />;
 }

@@ -8,7 +8,7 @@ export class RequestError extends Error {
 export async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(url.startsWith("/api/auth/") ? url.replace("/api/auth/", "/api/account/") : url, { ...options, credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", ...options.headers } });
+    response = await fetch(url, { ...options, credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", ...options.headers } });
   } catch {
     throw new RequestError("We could not connect. Your changes have not been confirmed. Check your connection and try again.", 0);
   }

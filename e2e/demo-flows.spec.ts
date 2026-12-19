@@ -63,6 +63,9 @@ test("capture, reload, edit, add a memory, favorite, search, filter, export, and
   await expect(page.getByRole("link", { name: `Open ${editedPersonName}` })).toBeVisible();
 
   await page.getByRole("button", { name: "Clear search" }).click();
+  const filters = page.getByRole("button", { name: /Filters & sort/ });
+  await expect(filters).toHaveAttribute("aria-expanded", "false");
+  await filters.click();
   await page.getByRole("button", { name: /City/i }).click();
   await page.getByRole("option", { name: "Lahore" }).click();
   await page.getByRole("button", { name: /Tag/i }).click();

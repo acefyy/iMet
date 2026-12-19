@@ -1055,7 +1055,7 @@ const Lanyard = ({
       const colors = new THREE.BufferAttribute(new Float32Array(bandGeometry.getAttribute('position').count * 4), 4);
       for (let i = 0; i < colors.count; i++) {
         const row = Math.floor(i / BAND_COLUMNS.length);
-        colors.setXYZW(i, 1, 1, 1, THREE.MathUtils.smoothstep(row / (SAMPLES - 1), 0, 0.55));
+        colors.setXYZW(i, 1, 1, 1, THREE.MathUtils.smoothstep(row / (SAMPLES - 1), 0.06, 0.82));
       }
       bandGeometry.setAttribute('color', colors);
     }
@@ -1154,7 +1154,8 @@ const Lanyard = ({
       foilUniforms.foilFill.value.set(3, -1, 4).normalize().transformDirection(camera.matrixWorldInverse);
       foilUniforms.foilTop.value.set(0.5, 4.5, 8).normalize().transformDirection(camera.matrixWorldInverse);
       const anchorX = ((ANCHORS[s.anchor] ?? 0.5) - 0.5) * viewWidth;
-      const anchorY = viewHeight / 2 + 0.2;
+      // The first transparent rows must be inside the stage, not above its clip edge.
+      const anchorY = viewHeight / 2 + (fadeStrap ? 0 : 0.2);
       const cardTop = viewHeight / 2 - viewHeight * mix(0.12, 0.42, clamp(s.strapLength, 0, 1));
       const hangTop = cardTop + (layout.hangY - layout.height / 2);
       sim.anchor.set(anchorX, anchorY, 0);

@@ -19,6 +19,14 @@ export function requireAccountConfig() {
   return { databaseUrl, secret, baseURL: url.origin };
 }
 
+export function googleConfigured() {
+  return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+}
+
+export function mailConfigured() {
+  return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+}
+
 // Verified production models. openai/gpt-oss-120b supports strict JSON schemas on Groq;
 // scribe_v3 is ElevenLabs' most accurate recorded-audio model at the same listed rate as v2.
 export const GROQ_MODEL = "openai/gpt-oss-120b";
@@ -39,6 +47,8 @@ export const DAILY_LIMITS = {
 export function capabilities() {
   return {
     accounts: accountConfigured(),
+    google: accountConfigured() && googleConfigured(),
+    email: accountConfigured() && mailConfigured(),
     extraction: Boolean(accountConfigured() && process.env.GROQ_API_KEY && DAILY_LIMITS.aiGlobal > 0 && DAILY_LIMITS.aiAccount > 0),
     transcription: Boolean(accountConfigured() && process.env.ELEVENLABS_API_KEY && DAILY_LIMITS.transcriptionGlobalSeconds > 0 && DAILY_LIMITS.transcriptionAccountSeconds > 0),
     demoAi: Boolean(accountConfigured() && process.env.GROQ_API_KEY && DAILY_LIMITS.demoAiGlobal > 0 && DAILY_LIMITS.demoAiSession > 0),

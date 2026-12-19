@@ -12,7 +12,7 @@ import { request } from "@/lib/client/request";
 import { ensureDemoSession } from "@/lib/client/demo-session";
 import { personInputSchema, type PersonInput } from "@/lib/domain/validation";
 import { badgeColors, type BadgeColor, type DemoPerson } from "@/lib/demo/person";
-import { StaticBadge } from "@/components/people/static-badge";
+import { BadgeLanyard } from "@/components/people/lanyard";
 import { VoiceCapture } from "@/components/people/voice-capture";
 
 const empty = { name: "", role: "", organization: "", city: "", phone: "", color: "butter" as BadgeColor, tags: "", memory: "", place: "", metOn: "", introducedBy: "", introducedById: null };
@@ -212,6 +212,9 @@ export function PersonEditor({ basePath, personId }: { basePath: "/demo/people" 
         <AppButton type="submit" leadingIcon={RiCheckLine} disabled={busy || saved}>{busy || saved ? "Saving…" : personId ? "Save changes" : "Save person"}</AppButton>
       </form>}
     </section>
-    <aside className="capture-preview" aria-label="Badge preview"><StaticBadge person={previewPerson} /><p className="hand-note">Your badge preview</p></aside>
+    <aside className="capture-preview" aria-label="Badge preview">
+      <BadgeLanyard person={previewPerson} compact />
+      <p className="hand-note">Tap to see the other side.</p>
+    </aside>
   </div>;
 }

@@ -12,6 +12,7 @@ import {
 } from "react-aria-components";
 import type {
   ListBoxItemProps as AriaListBoxItemProps,
+  PopoverProps,
   SelectProps as AriaSelectProps,
   SelectValueRenderProps as AriaSelectValueRenderProps,
 } from "react-aria-components";
@@ -78,6 +79,7 @@ export interface SelectProps<T extends object>
   triggerClassName?: string;
   /** Classes for the open popover (e.g. constrain its width). */
   popoverClassName?: string;
+  menuPlacement?: PopoverProps["placement"];
   /** `md` (default) or `sm` for compact/dense contexts (e.g. compact tables). */
   size?: SelectSize;
   /** The open menu's density: `compact` (default) or the roomier `comfortable`. */
@@ -95,6 +97,7 @@ export function Select<T extends object>({
   className,
   triggerClassName,
   popoverClassName,
+  menuPlacement,
   size = "md",
   variant = "compact",
   children,
@@ -165,6 +168,7 @@ export function Select<T extends object>({
           <AriaPopover
             ref={popoverRef}
             isNonModal
+            placement={menuPlacement}
             offset={4}
             className={cx(
               MENU_POPOVER_SURFACE,

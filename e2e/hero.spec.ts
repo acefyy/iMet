@@ -46,12 +46,15 @@ for (const width of [390, 1280]) {
     await page.goto("/");
     const figure = page.getByRole("figure");
     const clue = figure.getByRole("link", { name: /Shopify designer/ });
-    const appearance = page.getByRole("combobox", { name: "Appearance" });
+    const appearance = page.getByRole("button", { name: /Appearance/ });
     await appearance.scrollIntoViewIfNeeded();
     const scroll = await page.evaluate(() => window.scrollY);
     for (const mode of ["dark", "light", "system"]) {
-      await appearance.selectOption(mode);
-      await expect(appearance).toHaveValue(mode);
+      await appearance.click();
+      const option = page.getByRole("option", { name: new RegExp(`^${mode}$`, "i") });
+      await expect(option).toBeInViewport();
+      await option.click();
+      await expect(appearance).toHaveText(new RegExp(mode, "i"));
       if (mode !== "system") await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${mode}\\b`));
       expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(scroll, 0);
       const hero = page.getByRole("region", { name: "Keep more than a name." });

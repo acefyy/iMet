@@ -52,6 +52,7 @@ export function PersonDetail({ id, basePath = "/demo/people", personOverride, on
   const person = isDemo ? people.find((item) => item.id === id) : personOverride;
   const backHref = collectionHref({ view, sort, page }, "", basePath);
   const latest = person?.memories[0];
+  const lastNote = person?.memories.find(({ note }) => note.trim())?.note;
   const validPhone = Boolean(person?.phone && /^\+[1-9]\d{7,14}$/.test(person.phone) && !isFictionalPhone(person.phone));
 
   async function copyNumber(phone: string) {
@@ -161,7 +162,9 @@ export function PersonDetail({ id, basePath = "/demo/people", personOverride, on
           {person.tags.length > 0 && <ul className="detail-tags" aria-label="Tags">{person.tags.map((tag) => <li key={tag} className="paper-label">{tag}</li>)}</ul>}
         </aside>
         <div className="person-desk-memories">
-          <MemoryNote heading="What stayed with you" attach="tape" rotate={1} className="detail-memory-note"><p dir="auto">{latest?.note || "No memory saved yet."}</p></MemoryNote>
+          {lastNote && <MemoryNote heading="What stayed with you" attach="tape" rotate={1} className="detail-memory-note">
+            <p dir="auto">{lastNote}</p>
+          </MemoryNote>}
           <section className="contact-region" aria-label="Contact details"><h2>Keep in touch</h2>
             {person.phone ? <><p className="contact-number" dir="ltr">{displayPhone(person.phone)}</p><div className="detail-actions"><AppButton variant="secondary" leadingIcon={RiFileCopyLine} onClick={() => { if (person.phone) void copyNumber(person.phone); }}>Copy number</AppButton>{validPhone && <AppLink variant="secondary" leadingIcon={RiWhatsappLine} href={`https://wa.me/${person.phone.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer">WhatsApp</AppLink>}<AppButton variant="secondary" leadingIcon={RiContactsLine} onClick={() => downloadFile(`${person.name.replace(/[^\p{L}\p{N}-]+/gu, "-")}.vcf`, toVCard(person), "text/vcard;charset=utf-8")}>Download contact</AppButton></div><p className="copy-feedback" role="status" data-success={copyState === "copied"}>{copyState === "copied" ? "Number copied." : copyState === "fallback" ? "Clipboard access is unavailable. Select the number above and copy it from your device’s menu." : ""}</p></> : <p className="muted">No number saved. <AppLink href={`${basePath}/${encodeURIComponent(person.id)}/edit`} variant="ghost">Add a number</AppLink></p>}
           </section>
