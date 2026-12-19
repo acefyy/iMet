@@ -1,6 +1,5 @@
 "use client";
 
-import { flushSync } from "react-dom";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
 import { RiComputerLine, RiMoonLine, RiSunLine } from "@remixicon/react";
@@ -14,13 +13,11 @@ export function Appearance() {
   useEffect(() => setMounted(true), []);
 
   function changeAppearance(value: "system" | "light" | "dark") {
-    const canAnimate = typeof document.startViewTransition === "function" &&
-      document.documentElement.dataset.motion !== "paused" &&
+    const canAnimate = document.documentElement.dataset.motion !== "paused" &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTheme(value);
     if (canAnimate) {
-      document.startViewTransition(() => flushSync(() => setTheme(value)));
-    } else {
-      setTheme(value);
+      document.body.animate?.([{ opacity: 0.82 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
     }
     appearanceSaveRef.current = appearanceSaveRef.current.then(async () => {
       try {

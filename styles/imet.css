@@ -2,7 +2,8 @@
 
 * { box-sizing: border-box; }
 html { min-width: 280px; scroll-padding-top: 24px; overflow-x: clip; scrollbar-color: var(--imet-control-line) var(--imet-canvas); }
-body { margin: 0; overflow-x: clip; background: var(--imet-canvas); color: var(--imet-ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; font-synthesis: none; position: relative; }
+/* Portaled select menus measure against the viewport, not a positioned body. */
+body { margin: 0; overflow-x: clip; background: var(--imet-canvas); color: var(--imet-ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; font-synthesis: none; }
 body::before {
   content: "";
   position: fixed;

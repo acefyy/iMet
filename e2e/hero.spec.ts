@@ -47,6 +47,7 @@ for (const width of [390, 1280]) {
     const figure = page.getByRole("figure");
     const clue = figure.getByRole("link", { name: /Shopify designer/ });
     const appearance = page.getByRole("button", { name: /Appearance/ });
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await appearance.scrollIntoViewIfNeeded();
     const scroll = await page.evaluate(() => window.scrollY);
     for (const mode of ["dark", "light", "system"]) {
@@ -54,6 +55,7 @@ for (const width of [390, 1280]) {
       const option = page.getByRole("option", { name: new RegExp(`^${mode}$`, "i") });
       await expect(option).toBeInViewport();
       await option.click();
+      await expect(page.getByRole("listbox")).toBeHidden();
       await expect(appearance).toHaveText(new RegExp(mode, "i"));
       if (mode !== "system") await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${mode}\\b`));
       expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(scroll, 0);
