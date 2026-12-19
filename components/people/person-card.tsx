@@ -8,14 +8,15 @@ import { useDemo } from "@/components/demo/demo-provider";
 import { type DemoPerson } from "@/lib/demo/person";
 import { PersonPortrait } from "@/components/people/person-portrait";
 import { matchExcerpt } from "@/lib/domain/search";
+import type { InterpretationReason } from "@/lib/domain/interpretation";
 
 export function FavoriteButton({ person, onToggle }: { person: DemoPerson; onToggle?: (id: string) => void }) {
   const { toggleFavorite } = useDemo();
   return <AppButton variant="secondary" iconOnly className="favorite-button" leadingIcon={person.favorite ? RiStarFill : RiStarLine} aria-label={`${person.favorite ? "Unfavorite" : "Favorite"} ${person.name}`} aria-pressed={person.favorite} onClick={() => { if (onToggle) onToggle(person.id); else toggleFavorite(person.id); }} />;
 }
 
-export function PersonCard({ person, query, basePath = "/demo/people", onToggle }: { person: DemoPerson; query: string; basePath?: string; onToggle?: (id: string) => void }) {
-  const excerpt = query.trim() ? matchExcerpt(person, query) : null;
+export function PersonCard({ person, query, reasons, basePath = "/demo/people", onToggle }: { person: DemoPerson; query: string; reasons?: InterpretationReason[]; basePath?: string; onToggle?: (id: string) => void }) {
+  const excerpt = !reasons?.length && query.trim() ? matchExcerpt(person, query) : null;
   const matchStart = excerpt?.text.indexOf(excerpt.match) ?? -1;
   return <li>
     <article className="person-card" data-color={person.color}>
@@ -29,5 +30,9 @@ export function PersonCard({ person, query, basePath = "/demo/people", onToggle 
       <div className="badge-footer"><span>iMet</span><FavoriteButton person={person} onToggle={onToggle} /></div>
     </article>
     {excerpt && <p className="match-excerpt" dir="auto"><strong>{excerpt.field}: </strong>{excerpt.text.slice(0, matchStart)}<mark>{excerpt.match}</mark>{excerpt.text.slice(matchStart + excerpt.match.length)}</p>}
+    {reasons?.length ? <ul className="match-reasons" aria-label={`Why ${person.name} matched`}>{reasons.map((reason, index) => {
+      const start = reason.text.indexOf(reason.match);
+      return <li key={`${reason.field}-${index}`} className="match-excerpt" dir="auto"><strong>{reason.field}: </strong>{start >= 0 ? <>{reason.text.slice(0, start)}<mark>{reason.match}</mark>{reason.text.slice(start + reason.match.length)}</> : reason.text}</li>;
+    })}</ul> : null}
   </li>;
 }

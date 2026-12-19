@@ -11,9 +11,11 @@ vi.mock("@/lib/server/session", () => ({ requireSession: mocks.requireSession })
 vi.mock("@/lib/server/rate-limit", () => ({
   consumeLimits: mocks.consumeLimits,
   privateKey: mocks.privateKey,
+  authLimit: vi.fn(async () => undefined),
 }));
 
 const { POST } = await import("@/app/api/ai/extract/route");
+const { POST: createDemoSession } = await import("@/app/api/demo/session/route");
 
 const sourceText = "Met Sam at the garden shop. They work at Fern Studio in Bristol.";
 const validDraft = {
@@ -49,6 +51,8 @@ async function responseData(response: Response) {
 
 beforeEach(() => {
   vi.stubEnv("BETTER_AUTH_URL", "http://imet.test");
+  vi.stubEnv("BETTER_AUTH_SECRET", "extract-test-secret-long-enough-for-account-config");
+  vi.stubEnv("DATABASE_URL", "postgresql://imet:test@localhost/imet");
   vi.stubEnv("GROQ_API_KEY", "test-groq-secret");
   mocks.requireSession.mockResolvedValue({ user: { id: "account-user" } });
   mocks.consumeLimits.mockResolvedValue(undefined);
@@ -158,5 +162,27 @@ describe("POST /api/ai/extract", () => {
 
     expect(response.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("uses the signed demo session path and demo caps for anonymous demo extraction", async () => {
+    mocks.requireSession.mockRejectedValue(new HttpError(401, "Log in to open your private collection."));
+    const sessionResponse = await createDemoSession(new Request("http://imet.test/api/demo/session", {
+      method: "POST", headers: { origin: "http://imet.test", "content-type": "application/json", "x-forwarded-for": "198.51.100.8" }, body: "{}",
+    }));
+    const cookie = sessionResponse.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ");
+    const fetchMock = mockCompletion(JSON.stringify(validDraft));
+    const response = await POST(new Request("http://imet.test/api/ai/extract", {
+      method: "POST",
+      headers: { origin: "http://imet.test", "content-type": "application/json", cookie },
+      body: JSON.stringify({ sourceText }),
+    }));
+
+    expect(sessionResponse.status).toBe(200);
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(mocks.consumeLimits).toHaveBeenCalledWith([
+      { key: "ai:demo:global", max: 60 },
+      { key: expect.stringMatching(/^ai:demo:session:private-/), max: 3 },
+    ]);
   });
 });

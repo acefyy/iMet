@@ -6,6 +6,7 @@ import { Collection } from "@/components/people/collection";
 import { AppLink } from "@/components/ui/actions";
 import { request } from "@/lib/client/request";
 import type { CollectionView, PersonSummary, SortOrder } from "@/lib/domain/person";
+import type { InterpretedPerson } from "@/lib/domain/interpretation";
 
 export function AccountCollection() {
   const [people, setPeople] = useState<PersonSummary[]>([]);
@@ -21,6 +22,10 @@ export function AccountCollection() {
     const result = await request<{ people: PersonSummary[] }>("/api/people/search", { method: "POST", body: JSON.stringify(options) });
     return result.people;
   }, []);
+  const interpret = useCallback(async (options: { query: string; view: CollectionView; sort: SortOrder; city: string; tag: string }) => {
+    const result = await request<{ results: InterpretedPerson[] }>("/api/ai/interpret", { method: "POST", body: JSON.stringify(options) });
+    return result.results;
+  }, []);
   const toggleFavorite = useCallback(async (id: string) => {
     const current = people.find((person) => person.id === id);
     if (!current) return;
@@ -31,5 +36,5 @@ export function AccountCollection() {
   }, [people]);
   if (error?.includes("not configured")) return <section className="empty-state"><p className="paper-label">Private collection</p><h1 className="page-heading">Accounts are not configured here yet.</h1><p>{error}</p><AppLink href="/demo/people">Open the demo</AppLink></section>;
   if (error?.includes("Log in")) return <section className="account-gate"><p className="paper-label">Your private collection</p><p className="muted">{error}</p><AccountForm mode="login" /></section>;
-  return <Collection basePath="/people" source={{ people, status, error, toggleFavorite, search, retry: () => { void load(); } }} />;
+  return <Collection basePath="/people" source={{ people, status, error, toggleFavorite, search, interpret, retry: () => { void load(); } }} />;
 }

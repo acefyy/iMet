@@ -12,6 +12,7 @@ test("capture, reload, edit, add a memory, favorite, search, filter, export, and
   await expect(page.getByRole("link", { name: "Open Ali Raza" })).toBeVisible();
   await page.getByRole("link", { name: "Add person" }).filter({ visible: true }).click();
   await expect(page.getByRole("heading", { name: "Remember someone." })).toBeVisible();
+  await page.getByRole("button", { name: "Add details" }).click();
   await page.getByLabel("Name or something you recognize").fill(newPersonName);
   await page.getByLabel("What they do").fill("Product designer");
   await page.getByLabel("City").fill("Lahore");

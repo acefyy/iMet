@@ -3,11 +3,11 @@ import { AppLink } from "@/components/ui/actions";
 export default function PrivacyPage() {
   return <article className="prose-page">
     <h1 className="page-heading">Your data in iMet</h1>
-    <p>The demo contains authored fictional people and reserved fictional phone numbers. Demo records and appearance choices stay in this browser and do not sync to an account. Demo search runs locally. Notes typed in the demo are not sent to an AI or speech service.</p>
+    <p>The demo contains authored fictional people and reserved fictional phone numbers. Demo records and appearance choices stay in this browser and do not sync to an account. Ordinary demo search runs locally and no notes leave your browser unless you choose an AI or voice action.</p>
     <h2>Private account records</h2>
     <p>When account features are configured, your username, password hash, saved people, memories, favorites, preferences, and session data are stored by the iMet service. Account pages and APIs require a signed-in session and are not cached for offline use.</p>
     <h2>Optional AI and voice tools</h2>
-    <p>In an account, selecting the Groq checkbox and choosing Review details sends your note to Groq to prepare an editable draft. The draft is not saved until you review and save it. Choosing to transcribe a recording sends that recording to the configured ElevenLabs service. These tools can be unavailable or limited by usage caps. Manual entry and saved-record search do not need them.</p>
+    <p>When you choose Say it, your recording is sent to ElevenLabs for transcription, and the transcript is sent to Groq to prepare an editable draft. When you choose Type it and review your note, the typed note is sent to Groq to prepare the same kind of draft. Choosing Find from memory sends only your search description to Groq to translate it into search terms. Nothing is saved until you review and save it, and search terms are matched against records already saved. The public demo can use the same services through a short-lived anonymous session with a small daily allowance. These tools can be unavailable or limited by usage caps. Manual entry and ordinary search do not need them.</p>
     <h2>Private portraits</h2>
     <p>Portraits you upload to an account are validated and reprocessed by the iMet server, then stored in the configured private image bucket. The image route checks your signed-in account before returning a portrait. Images are not placed in public offline caches. Removing a portrait or deleting an account queues its stored file for cleanup.</p>
     <h2>Resetting and offline use</h2>

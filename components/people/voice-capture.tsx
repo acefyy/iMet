@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RiDeleteBinLine, RiMicLine, RiStopCircleLine } from "@remixicon/react";
 import { AppButton } from "@/components/ui/actions";
+import { ensureDemoSession } from "@/lib/client/demo-session";
 import { encodePcm, PCM_SAMPLE_RATE, RECORDING_SECONDS } from "@/lib/domain/voice";
 
 export const MAX_RECORDING_SECONDS = RECORDING_SECONDS;
@@ -16,9 +17,12 @@ export function formatRecordingTime(seconds: number) {
 
 type VoiceCaptureProps = {
   onTranscriptChange: (transcript: string) => void;
+  onTranscriptReady?: (transcript: string) => void;
+  initialTranscript?: string;
+  preparing?: boolean;
 };
 
-export function VoiceCapture({ onTranscriptChange }: VoiceCaptureProps) {
+export function VoiceCapture({ onTranscriptChange, onTranscriptReady, initialTranscript = "", preparing = false }: VoiceCaptureProps) {
   const [recording, setRecording] = useState(false);
   const [starting, setStarting] = useState(false);
   const [checkingCapability, setCheckingCapability] = useState(true);
@@ -27,7 +31,7 @@ export function VoiceCapture({ onTranscriptChange }: VoiceCaptureProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [recordingBlob, setRecordingBlob] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [transcript, setTranscript] = useState("");
+  const [transcript, setTranscript] = useState(initialTranscript);
   const [error, setError] = useState("");
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -56,8 +60,14 @@ export function VoiceCapture({ onTranscriptChange }: VoiceCaptureProps) {
 
   useEffect(() => {
     let active = true;
-    void fetch("/api/voice/transcribe", { credentials: "same-origin", cache: "no-store" })
-      .then(async (response) => {
+    const loadCapability = async () => {
+      try {
+        // In the browser demo, request a signed short-lived demo session before
+        // checking transcription availability.
+        if (typeof window !== "undefined" && window.location.pathname.startsWith("/demo/") && !(await ensureDemoSession())) {
+          throw new Error("Voice transcription is not available right now. Type your note instead.");
+        }
+        const response = await fetch("/api/voice/transcribe", { credentials: "same-origin", cache: "no-store" });
         if (!response.ok) {
           const result: unknown = await response.json().catch(() => null);
           const message = result && typeof result === "object" && "error" in result && typeof result.error === "string"
@@ -70,11 +80,13 @@ export function VoiceCapture({ onTranscriptChange }: VoiceCaptureProps) {
           throw new Error("Voice transcription is not available right now. Type your note instead.");
         }
         if (active) setTranscriptionAvailable(true);
-      })
-      .catch((failure: unknown) => {
+      } catch (failure: unknown) {
         if (active) setError(failure instanceof Error ? failure.message : "Voice transcription is not available right now. Type your note instead.");
-      })
-      .finally(() => { if (active) setCheckingCapability(false); });
+      } finally {
+        if (active) setCheckingCapability(false);
+      }
+    };
+    void loadCapability();
     return () => { active = false; };
   }, []);
 
@@ -234,6 +246,7 @@ export function VoiceCapture({ onTranscriptChange }: VoiceCaptureProps) {
       if (typeof value !== "string" || !value.trim()) throw new Error("No transcript was returned. Try again or type your note instead.");
       setTranscript(value);
       onTranscriptChange(value);
+      onTranscriptReady?.(value);
     } catch (failure) {
       if (!controller.signal.aborted) {
         setError(failure instanceof Error ? failure.message : "The recording could not be transcribed. Your audio is still here. Try again or type your note instead.");
@@ -255,8 +268,8 @@ export function VoiceCapture({ onTranscriptChange }: VoiceCaptureProps) {
     <div>
       <span className="paper-label">A note in your own words</span>
       <h2 id="voice-capture-title" className="page-heading" style={{ marginTop: 16 }}>Say what you want to remember.</h2>
-      <p className="form-hint">Your microphone starts only when you choose to record. The recording is sent to ElevenLabs when you request a transcript. iMet does not add the audio to your saved people.</p>
-      <p className="form-hint">Record up to 60 seconds. Each transcription attempt counts toward your daily limit, rounded up to the next second.</p>
+      <p className="form-hint">Speak naturally in English, Urdu, or Hindi. You can mix languages. Your recording goes to ElevenLabs for transcription, then the transcript is used to prepare an editable draft.</p>
+      <p className="form-hint">Record up to 60 seconds. Your microphone starts only when you choose to record, and iMet does not save the audio itself.</p>
     </div>
 
     {checkingCapability && <p className="form-hint" role="status">Checking whether voice transcription is available before requesting microphone access…</p>}
@@ -269,7 +282,7 @@ export function VoiceCapture({ onTranscriptChange }: VoiceCaptureProps) {
 
     {starting && <p className="form-hint" role="status">Waiting for microphone permission. You can allow or block access in your browser.</p>}
 
-    {!starting && !recording && !recordingBlob && <AppButton type="button" leadingIcon={RiMicLine} disabled={transcribing || checkingCapability || !transcriptionAvailable} onClick={() => void startRecording()}>
+    {!starting && !recording && !recordingBlob && <AppButton type="button" leadingIcon={RiMicLine} disabled={transcribing || preparing || checkingCapability || !transcriptionAvailable} onClick={() => void startRecording()}>
       Start recording
     </AppButton>}
 
@@ -280,10 +293,10 @@ export function VoiceCapture({ onTranscriptChange }: VoiceCaptureProps) {
     {recordingBlob && <div className="form-stack">
       {previewUrl && <audio controls preload="metadata" src={previewUrl} aria-label="Recording preview" />}
       <div className="detail-actions">
-        <AppButton type="button" leadingIcon={RiMicLine} disabled={transcribing} onClick={() => void transcribeRecording()}>
+        <AppButton type="button" leadingIcon={RiMicLine} disabled={transcribing || preparing} onClick={() => void transcribeRecording()}>
           {transcribing ? "Transcribing…" : transcript ? "Try transcription again" : "Transcribe recording"}
         </AppButton>
-        <AppButton type="button" variant="secondary" leadingIcon={RiDeleteBinLine} onClick={discardRecording}>
+        <AppButton type="button" variant="secondary" leadingIcon={RiDeleteBinLine} disabled={transcribing || preparing} onClick={discardRecording}>
           Discard recording
         </AppButton>
       </div>
@@ -291,11 +304,12 @@ export function VoiceCapture({ onTranscriptChange }: VoiceCaptureProps) {
 
     {transcript && <div>
       <label className="form-label" htmlFor="voice-transcript">Review and edit your transcript</label>
-      <textarea id="voice-transcript" className="form-textarea" dir="auto" maxLength={4000} value={transcript} onChange={(event) => updateTranscript(event.target.value)} />
+      <textarea id="voice-transcript" className="form-textarea" dir="auto" maxLength={4000} value={transcript} disabled={preparing} onChange={(event) => updateTranscript(event.target.value)} />
       <p className="form-hint">{transcript.length}/4000 characters. Check names and details before using this note.</p>
     </div>}
 
     {transcribing && <p className="form-hint" role="status">Transcribing your recording. Your audio is still on this page.</p>}
+    {preparing && <p className="form-hint" role="status">Preparing the details from your transcript…</p>}
     {error && (transcriptionAvailable || checkingCapability) && <p className="form-error" role="alert">{error}</p>}
   </section>;
 }

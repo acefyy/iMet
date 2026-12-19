@@ -127,6 +127,11 @@ input { caret-color: var(--imet-focus); }
 .favorite-button { flex-shrink: 0; }
 .match-excerpt { margin-top: 12px; font-size: 13px; color: var(--imet-muted); overflow-wrap: anywhere; }
 .match-excerpt strong { font-weight: 550; }
+.match-reasons { margin: 8px 0 0; padding: 0; list-style: none; }
+.match-reasons .match-excerpt { margin-top: 4px; }
+.memory-search-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.memory-search-row > :first-child { flex: 1 1 280px; min-width: 0; }
+.memory-search-note { margin-top: 12px; font-size: 13px; color: var(--imet-muted); }
 mark { background: var(--imet-butter); color: var(--imet-dark-ink); padding-inline: 2px; }
 .empty-state { padding: 48px 24px; border: 1px dashed var(--imet-control-line); border-radius: 12px; text-align: center; display: grid; justify-items: center; gap: 16px; }
 .empty-state h2 { font: 600 24px/1.2 var(--font-display); }

@@ -10,13 +10,14 @@ The app includes:
 
 - A browser-local demo with 18 clearly fictional people and migration for existing saved demo data.
 - Local search across saved identity, encounter, and memory details, with highlighted excerpts, city and tag filters, sorting, favorites, and pagination.
+- Optional Find from memory interpretation that turns a plain-language description into constrained search terms, then shows factual match reasons from the saved records.
 - Reviewed manual capture, editable records, additional memories (with per-memory edit and delete in the timeline), deletion, and confirmed demo reset.
 - A centered interactive person badge with a static fallback, plus account-only private portraits.
 - Phone display, copy fallback, WhatsApp for valid real numbers, and vCard download without memory text.
 - Light, dark, and system appearance, local fonts, responsive layouts, and reduced-motion support.
 - A web app manifest, install and update prompts, public offline fallback, Help and Privacy pages.
 
-Username/password account routes, owner-scoped database handlers, recovery, session controls, export, deletion, account settings, and private portrait routes are implemented. Accounts and portraits still require production database, auth, and R2 configuration for live verification. Groq extraction and ElevenLabs voice capture use server-side keys and durable usage caps, but provider calls have only been mock-tested in this checkout. The manual demo requires no service credentials and does not send its notes to an AI or speech service.
+Username/password account routes, owner-scoped database handlers, recovery, session controls, export, deletion, account settings, demo AI and voice sessions, and private portrait routes are implemented. Accounts and portraits still require production database, auth, and R2 configuration for live verification. Groq extraction, Groq search interpretation, and ElevenLabs voice capture use server-side keys and durable usage caps, but provider calls have only been mock-tested in this checkout. The manual demo requires no service credentials; AI and voice are optional and use a signed, short-lived demo session with small shared and per-session caps when configured.
 
 ## Run locally
 
@@ -55,7 +56,7 @@ Copy `.env.example` to `.env.local` for local configuration. Set only the servic
 | `R2_BUCKET_NAME` | Private R2 bucket name | Private portraits are enabled |
 | `CRON_SECRET` | Random server-only bearer secret for the scheduled image-cleanup route | Private portraits are enabled |
 
-Model choices and daily usage caps live in `lib/server/config.ts`: `openai/gpt-oss-120b` for Groq extraction, `scribe_v3` for ElevenLabs transcription, and positive daily caps for global and per-account usage. Change those values in code and redeploy to adjust them.
+Model choices and daily usage caps live in `lib/server/config.ts`: `openai/gpt-oss-120b` for Groq extraction and search interpretation, `scribe_v3` for ElevenLabs transcription, and positive daily caps for global, per-account, and anonymous demo usage. Change those values in code and redeploy to adjust them. Demo provider actions require `BETTER_AUTH_SECRET` so the server can sign short-lived demo sessions; without accounts or provider keys, the manual demo and ordinary search still work.
 
 For local accounts, use the development server. Production requires an HTTPS origin. Generate independent values for the auth and cleanup secrets with `openssl rand -hex 32` twice. Voice requests use mono 16 kHz PCM, capped at 60 seconds. A transcription attempt reserves time before sending audio, even if the provider subsequently fails. Portraits accept up to 4 MiB so uploads stay within Vercel Functions' 4.5 MB request body limit.
 
@@ -88,4 +89,4 @@ tests/                  Vitest and isolated integration tests
 
 ## Privacy
 
-The demo contains authored fictional records and reserved fictional telephone numbers. Search runs locally, and free-text queries are not placed in URLs. The service worker caches public shell assets only, not private account pages, API responses, or portraits. See the [Privacy page](app/privacy/page.tsx) for what is sent when an account holder explicitly chooses extraction or transcription.
+The demo contains authored fictional records and reserved fictional telephone numbers. Ordinary search runs locally, and free-text queries are not placed in URLs. The service worker caches public shell assets only, not private account pages, API responses, or portraits. See the [Privacy page](app/privacy/page.tsx) for what is sent when an account holder or demo visitor explicitly chooses extraction, memory interpretation, or transcription.

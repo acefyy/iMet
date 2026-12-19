@@ -28,8 +28,12 @@ export const ELEVENLABS_MODEL = "scribe_v3";
 export const DAILY_LIMITS = {
   aiGlobal: 500,
   aiAccount: 20,
+  demoAiGlobal: 60,
+  demoAiSession: 3,
   transcriptionGlobalSeconds: 3_600,
   transcriptionAccountSeconds: 300,
+  demoTranscriptionGlobalSeconds: 900,
+  demoTranscriptionSessionSeconds: 180,
 } as const;
 
 export function capabilities() {
@@ -37,6 +41,8 @@ export function capabilities() {
     accounts: accountConfigured(),
     extraction: Boolean(accountConfigured() && process.env.GROQ_API_KEY && DAILY_LIMITS.aiGlobal > 0 && DAILY_LIMITS.aiAccount > 0),
     transcription: Boolean(accountConfigured() && process.env.ELEVENLABS_API_KEY && DAILY_LIMITS.transcriptionGlobalSeconds > 0 && DAILY_LIMITS.transcriptionAccountSeconds > 0),
+    demoAi: Boolean(accountConfigured() && process.env.GROQ_API_KEY && DAILY_LIMITS.demoAiGlobal > 0 && DAILY_LIMITS.demoAiSession > 0),
+    demoVoice: Boolean(accountConfigured() && process.env.ELEVENLABS_API_KEY && DAILY_LIMITS.demoTranscriptionGlobalSeconds > 0 && DAILY_LIMITS.demoTranscriptionSessionSeconds > 0),
     images: Boolean(accountConfigured() && process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET_NAME && process.env.CRON_SECRET),
   };
 }

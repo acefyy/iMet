@@ -7,7 +7,7 @@ import { MemorySearch } from "@/components/ui/memory-search";
 import { AppButton } from "@/components/ui/actions";
 import { createDemoPeople } from "@/lib/demo/fixtures";
 import { findPeople, matchExcerpt } from "@/lib/domain/search";
-import { initials, type PersonSummary } from "@/lib/domain/person";
+import { initials } from "@/lib/domain/person";
 
 const examples = createDemoPeople();
 

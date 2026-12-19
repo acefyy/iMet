@@ -2,9 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { gsap } from "gsap";
 import { useDemo } from "@/components/demo/demo-provider";
-import { createMarkerTimeline, MARKER_PATH, resetMarker } from "./marker-transition";
+import { buildMarkerGeometry, strokeMarkerRange, type MarkerGeometry } from "./marker-geometry";
 import "./page-transition.css";
 
 type Navigate = (href: string, options?: { replace?: boolean; scroll?: boolean }) => void;
@@ -12,6 +11,9 @@ type Navigate = (href: string, options?: { replace?: boolean; scroll?: boolean }
 const NavigationContext = createContext<Navigate | null>(null);
 const ROUTE_TIMEOUT_MS = 5000;
 const SAFETY_TIMEOUT_MS = 8000;
+const COVER_MS = 800;
+const ERASE_MS = 700;
+const REDUCED_FADE_MS = 90;
 
 function nextPaint(signal: AbortSignal) {
   return new Promise<void>((resolve) => {
@@ -37,12 +39,16 @@ function nextPaint(signal: AbortSignal) {
   });
 }
 
+function easeInOutCubic(value: number) {
+  return value < 0.5 ? 4 * value * value * value : 1 - Math.pow(-2 * value + 2, 3) / 2;
+}
+
 export function PageTransition({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { status } = useDemo();
   const overlay = useRef<HTMLDivElement>(null);
-  const shape = useRef<SVGPathElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
   const currentPath = useRef(pathname);
   const routeCommitted = useRef(false);
   const contentReady = useRef(false);
@@ -76,18 +82,16 @@ export function PageTransition({ children }: { children: ReactNode }) {
   const run = useCallback(async (change: () => void, history = false) => {
     if (running.current) return;
     const layer = overlay.current;
-    const path = shape.current;
-    if (!layer || !path) {
+    const canvasElement = canvas.current;
+    if (!layer || !canvasElement) {
       change();
       return;
     }
     running.current = true;
     routeCommitted.current = false;
-    delete layer.dataset.initial;
     const controller = new AbortController();
     const { signal } = controller;
     activeRun.current = controller;
-    let timeline: gsap.core.Timeline | undefined;
     let routeTimeout: ReturnType<typeof setTimeout> | undefined;
     let changed = history;
     let resolveReady: () => void = () => {};
@@ -98,7 +102,6 @@ export function PageTransition({ children }: { children: ReactNode }) {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "paused";
     layer.dataset.active = "true";
     layer.dataset.reduced = String(reduced);
-    layer.dataset.phase = "leave";
 
     const changeOnce = () => {
       if (changed) return;
@@ -106,66 +109,131 @@ export function PageTransition({ children }: { children: ReactNode }) {
       change();
     };
     const revealAfterCommit = async () => {
-      try {
-        layer.dataset.phase = "covered";
-        // Install the waiter before push/replace, which can commit synchronously.
-        routeTimeout = setTimeout(resolveReady, ROUTE_TIMEOUT_MS);
-        changeOnce();
-        await ready;
-        clearTimeout(routeTimeout);
-        if (signal.aborted) return;
-        await nextPaint(signal);
-        if (signal.aborted) return;
-        layer.dataset.phase = "enter";
-        timeline?.resume();
-      } catch (error) {
-        console.error("Page transition navigation failed.", error);
-        controller.abort();
-      }
+      layer.dataset.phase = "covered";
+      // Install the waiter before push/replace, which can commit synchronously.
+      routeTimeout = setTimeout(resolveReady, ROUTE_TIMEOUT_MS);
+      changeOnce();
+      await ready;
+      clearTimeout(routeTimeout);
+      if (signal.aborted) return;
+      await nextPaint(signal);
+    };
+
+    let frame = 0;
+    let resizeListener: (() => void) | undefined;
+    const cleanupCanvas = () => {
+      cancelAnimationFrame(frame);
+      if (resizeListener) window.removeEventListener("resize", resizeListener);
+      const context = canvasElement.getContext("2d");
+      context?.clearRect(0, 0, canvasElement.width, canvasElement.height);
     };
 
     try {
-      const onCovered = () => { void revealAfterCommit(); };
       if (reduced) {
-        timeline = gsap.timeline({ paused: true })
-          .fromTo(layer, { opacity: 0 }, { opacity: 1, duration: 0.09, ease: "none" })
-          .addLabel("covered").addPause("covered", onCovered)
-          .to(layer, { opacity: 0, duration: 0.09, ease: "none" });
+        layer.style.opacity = "0";
+        const coverAnimation = layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: REDUCED_FADE_MS, easing: "linear" });
+        try { await coverAnimation.finished; } catch { /* Aborted runs skip the fade. */ }
+        layer.style.opacity = "1";
+        if (!signal.aborted) {
+          layer.dataset.phase = "leave";
+          await revealAfterCommit();
+        }
+        if (!signal.aborted) {
+          layer.dataset.phase = "enter";
+          const enterAnimation = layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REDUCED_FADE_MS, easing: "linear" });
+          try { await enterAnimation.finished; } catch { /* Aborted runs clear on cleanup. */ }
+        }
       } else {
-        timeline = createMarkerTimeline(path, onCovered).timeline;
+        const context = canvasElement.getContext("2d");
+        if (!context) throw new Error("Canvas 2D is unavailable");
+        const color = getComputedStyle(layer).color || "#ffd84d";
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        let width = layer.clientWidth || window.innerWidth;
+        let height = layer.clientHeight || window.innerHeight;
+        let geometry: MarkerGeometry = buildMarkerGeometry(width, height);
+        const state = { phase: "cover" as "cover" | "erase", distance: 0, drawnTo: 0 };
+
+        const sizeCanvas = () => {
+          width = layer.clientWidth || window.innerWidth;
+          height = layer.clientHeight || window.innerHeight;
+          canvasElement.width = Math.max(1, Math.round(width * dpr));
+          canvasElement.height = Math.max(1, Math.round(height * dpr));
+          canvasElement.style.width = `${width}px`;
+          canvasElement.style.height = `${height}px`;
+          context.setTransform(dpr, 0, 0, dpr, 0, 0);
+        };
+        const repaint = () => {
+          context.clearRect(0, 0, width, height);
+          if (state.phase === "cover") {
+            strokeMarkerRange(context, geometry, 0, state.distance, geometry.strokeWidth, color);
+          } else {
+            strokeMarkerRange(context, geometry, 0, geometry.totalLength, geometry.strokeWidth, color);
+            strokeMarkerRange(context, geometry, 0, state.distance, geometry.strokeWidth * 1.08, color, true);
+          }
+          state.drawnTo = state.distance;
+        };
+        sizeCanvas();
+
+        resizeListener = () => {
+          const nextWidth = layer.clientWidth || window.innerWidth;
+          const nextHeight = layer.clientHeight || window.innerHeight;
+          if (nextWidth === width && nextHeight === height) return;
+          const progress = geometry.totalLength > 0 ? state.distance / geometry.totalLength : 0;
+          width = nextWidth;
+          height = nextHeight;
+          geometry = buildMarkerGeometry(width, height);
+          sizeCanvas();
+          state.distance = progress * geometry.totalLength;
+          repaint();
+        };
+        window.addEventListener("resize", resizeListener);
+
+        const animatePhase = (phase: "cover" | "erase", duration: number) => new Promise<void>((resolve) => {
+          state.phase = phase;
+          state.distance = 0;
+          state.drawnTo = 0;
+          const started = performance.now();
+          const onAbort = () => { cancelAnimationFrame(frame); resolve(); };
+          signal.addEventListener("abort", onAbort, { once: true });
+          const step = (now: number) => {
+            if (signal.aborted) { signal.removeEventListener("abort", onAbort); resolve(); return; }
+            const progress = Math.min(1, (now - started) / duration);
+            state.distance = easeInOutCubic(progress) * geometry.totalLength;
+            if (phase === "cover") {
+              strokeMarkerRange(context, geometry, state.drawnTo, state.distance, geometry.strokeWidth, color);
+            } else {
+              strokeMarkerRange(context, geometry, state.drawnTo, state.distance, geometry.strokeWidth * 1.08, color, true);
+            }
+            state.drawnTo = state.distance;
+            if (progress < 1) frame = requestAnimationFrame(step);
+            else { signal.removeEventListener("abort", onAbort); resolve(); }
+          };
+          frame = requestAnimationFrame(step);
+        });
+
+        layer.dataset.phase = "leave";
+        await animatePhase("cover", COVER_MS);
+        if (!signal.aborted) await revealAfterCommit();
+        if (!signal.aborted) {
+          layer.dataset.phase = "enter";
+          await animatePhase("erase", ERASE_MS);
+        }
       }
-      const animation = timeline;
-      await new Promise<void>((resolve) => {
-        const finish = () => {
-          signal.removeEventListener("abort", onAbort);
-          resolve();
-        };
-        const onAbort = () => {
-          animation.kill();
-          resolveReady();
-          finish();
-        };
-        signal.addEventListener("abort", onAbort, { once: true });
-        animation.eventCallback("onComplete", finish);
-        if (signal.aborted) onAbort();
-        else animation.play();
-      });
     } catch (error) {
       console.error("Page transition failed; continuing navigation.", error);
+      controller.abort();
     } finally {
       clearTimeout(safetyTimeout);
       clearTimeout(routeTimeout);
-      timeline?.kill();
+      cleanupCanvas();
       signal.removeEventListener("abort", resolveReady);
       resolveReady();
-      delete layer.dataset.initial;
       committed.current = null;
       activeRun.current = null;
-      gsap.set(layer, { clearProps: "opacity" });
+      layer.style.opacity = "";
       delete layer.dataset.active;
       delete layer.dataset.reduced;
       delete layer.dataset.phase;
-      resetMarker(path);
       running.current = false;
       if (mounted.current) {
         // A stalled animation must not swallow the requested navigation.
@@ -175,24 +243,6 @@ export function PageTransition({ children }: { children: ReactNode }) {
         queued?.();
       }
     }
-  }, []);
-
-  useEffect(() => {
-    const layer = overlay.current;
-    if (!layer) return;
-    // CSS starts the refresh reveal before hydration. Only retire its state;
-    // never restart it when React mounts or replays effects in Strict Mode.
-    const finish = () => { delete layer.dataset.initial; };
-    const animations = layer.getAnimations({ subtree: true });
-    let cancelled = false;
-    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
-      if (!cancelled) finish();
-    });
-    const timeout = setTimeout(finish, 1000);
-    return () => {
-      cancelled = true;
-      clearTimeout(timeout);
-    };
   }, []);
 
   const navigate = useCallback<Navigate>((href, options) => {
@@ -227,10 +277,8 @@ export function PageTransition({ children }: { children: ReactNode }) {
 
   return <NavigationContext.Provider value={navigate}>
     {children}
-    <div ref={overlay} className="page-transition" data-initial="true" aria-hidden="true">
-      <svg className="transition__svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" focusable="false">
-        <path ref={shape} className="transition__shape" d={MARKER_PATH} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      </svg>
+    <div ref={overlay} className="page-transition" aria-hidden="true">
+      <canvas ref={canvas} className="transition__canvas" />
     </div>
   </NavigationContext.Provider>;
 }

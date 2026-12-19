@@ -13,20 +13,21 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/server/session", () => ({ requireSession: mocks.requireSession }));
 vi.mock("@/lib/server/rate-limit", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/server/rate-limit")>();
-  return { ...actual, consumeLimits: mocks.consumeLimits };
+  return { ...actual, consumeLimits: mocks.consumeLimits, authLimit: vi.fn(async () => undefined) };
 });
 
 const { MAX_AUDIO_BYTES, MAX_PROVIDER_RESPONSE_BYTES, MAX_REQUEST_BYTES, GET, POST } = await import("@/app/api/voice/transcribe/route");
+const { POST: createDemoSession } = await import("@/app/api/demo/session/route");
 const providerUrl = "https://api.elevenlabs.io/v1/speech-to-text";
 const requestUrl = "http://imet.test/api/voice/transcribe";
 const secret = "voice-transcription-test-secret-long-enough-for-account-config";
 
-function recordingRequest(audio = new Blob([new Uint8Array(PCM_BYTES_PER_SECOND * 18 + 2)], { type: "application/octet-stream" })) {
+function recordingRequest(audio = new Blob([new Uint8Array(PCM_BYTES_PER_SECOND * 18 + 2)], { type: "application/octet-stream" }), cookie?: string) {
   const form = new FormData();
   form.set("audio", audio, "recording.webm");
   return new Request(requestUrl, {
     method: "POST",
-    headers: { origin: "http://imet.test" },
+    headers: { origin: "http://imet.test", ...(cookie ? { cookie } : {}) },
     body: form,
   });
 }
@@ -60,7 +61,7 @@ describe("voice transcription route", () => {
     expect(signedOut.status).toBe(401);
   });
 
-  it("sends the validated recording and fixed Scribe model to ElevenLabs", async () => {
+  it("sends the validated recording and mixed-language Scribe settings to ElevenLabs", async () => {
     const response = await POST(recordingRequest());
     const result = await response.json() as { transcript: string };
     const [url, init] = mocks.providerFetch.mock.calls[0] ?? [];
@@ -78,6 +79,11 @@ describe("voice transcription route", () => {
     expect(new Headers(init?.headers).get("xi-api-key")).toBe("server-only-test-key");
     expect(new Headers(init?.headers).has("content-type")).toBe(false);
     expect(providerForm.get("model_id")).toBe("scribe_v3");
+    expect(providerForm.get("language_code")).toBe("en");
+    expect(providerForm.getAll("secondary_language_codes")).toEqual(["ur", "hi"]);
+    expect(providerForm.get("no_verbatim")).toBe("true");
+    expect(providerForm.get("numbers_format")).toBe("digits");
+    expect(String(providerForm.get("transcript_edit") ?? "")).toContain("Latin script");
     expect(audio).toBeInstanceOf(File);
     if (!(audio instanceof File)) throw new Error("No provider file");
     expect(audio.name).toBe("recording.wav");
@@ -87,6 +93,22 @@ describe("voice transcription route", () => {
     expect(wav.readUInt32LE(40)).toBe(PCM_BYTES_PER_SECOND * 18 + 2);
     expect(mocks.consumeLimits).toHaveBeenCalledExactlyOnceWith(durationLimits);
     expect(mocks.consumeLimits).toHaveBeenCalledBefore(mocks.providerFetch);
+  });
+
+  it("prefers the edited transcript and falls back to raw text when editing fails", async () => {
+    mocks.providerFetch.mockResolvedValueOnce(Response.json({
+      text: "میں نے اسے کتاب کی دوکان پر ملا",
+      edited_transcript: { kind: "transcript", text: "Main ne usay kitab ki dukan par mila" },
+    }));
+    const edited = await POST(recordingRequest());
+    expect((await edited.json() as { transcript: string }).transcript).toBe("Main ne usay kitab ki dukan par mila");
+
+    mocks.providerFetch.mockResolvedValueOnce(Response.json({
+      text: "Met at the bookshop.",
+      edited_transcript: { kind: "error", error_type: "edit_failed", message: "The transcript could not be edited." },
+    }));
+    const fallback = await POST(recordingRequest());
+    expect((await fallback.json() as { transcript: string }).transcript).toBe("Met at the bookshop.");
   });
 
   it("requires a signed-in account before accepting audio", async () => {
@@ -188,5 +210,24 @@ describe("voice transcription route", () => {
     expect(formatRecordingTime(MAX_RECORDING_SECONDS)).toBe("01:00");
     expect(formatRecordingTime(Number.NaN)).toBe("00:00");
     expect(formatRecordingTime(500)).toBe("01:00");
+  });
+
+  it("allows a capped anonymous demo transcription using a signed demo session", async () => {
+    mocks.requireSession.mockRejectedValue(new HttpError(401, "Log in to open your private collection."));
+    const sessionResponse = await createDemoSession(new Request("http://imet.test/api/demo/session", {
+      method: "POST", headers: { origin: "http://imet.test", "content-type": "application/json", "x-forwarded-for": "198.51.100.9" }, body: "{}",
+    }));
+    const cookie = sessionResponse.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ");
+    const capability = await GET(new Request(requestUrl, { headers: { cookie } }));
+    const response = await POST(recordingRequest(undefined, cookie));
+
+    expect(sessionResponse.status).toBe(200);
+    expect(capability.status).toBe(200);
+    expect(response.status).toBe(200);
+    expect(mocks.consumeLimits).toHaveBeenCalledWith([
+      { key: privateKey("voice-transcription:demo:global"), max: 900, amount: 19 },
+      { key: expect.stringMatching(/^[0-9a-f]{64}$/), max: 180, amount: 19 },
+    ]);
+    expect(mocks.providerFetch).toHaveBeenCalledOnce();
   });
 });
