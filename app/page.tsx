@@ -37,7 +37,7 @@ export default function Home() {
     </section>
     <section className="landing-privacy" aria-labelledby="privacy-title">
       <div className="privacy-heading"><RiShieldKeyholeLine size={32} aria-hidden /><h2 id="privacy-title">A little space to try it.</h2></div>
-      <div className="privacy-copy"><p>Your demo edits stay in this browser. Add people and memories, then search them by a familiar detail. AI suggestions and voice are optional when configured, with a small daily demo allowance.</p><p>Nothing leaves this browser unless you choose an AI or voice action.</p><Link href="/privacy" className="privacy-link">Read about your demo data<RiArrowRightLine size={18} aria-hidden /></Link></div>
+      <div className="privacy-copy"><p>Your demo edits stay in this browser. Add people and memories, then search them by a familiar detail. AI suggestions and voice are optional when configured, with a small daily demo allowance.</p><p>Page views are counted with Vercel Web Analytics. Your demo records leave this browser only when you choose an AI or voice action.</p><Link href="/privacy" className="privacy-link">Read about your demo data<RiArrowRightLine size={18} aria-hidden /></Link></div>
       <div className="privacy-demo"><AppLink href="/demo/people" trailingIcon={RiArrowRightLine}>Try demo</AppLink><span>No signup to explore.</span></div>
     </section>
   </>;

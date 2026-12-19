@@ -15,6 +15,7 @@ The app includes:
 - A centered interactive person badge with a static fallback, plus account-only private portraits.
 - Phone display, copy fallback, WhatsApp for valid real numbers, and vCard download without memory text.
 - Light, dark, and system appearance, local fonts, responsive layouts, and reduced-motion support.
+- Vercel Web Analytics page-view counting in the root layout.
 - A web app manifest, install and update prompts, public offline fallback, Help and Privacy pages.
 
 Username/password account routes, owner-scoped database handlers, recovery, session controls, export, deletion, account settings, demo AI and voice sessions, and private portrait routes are implemented. Accounts and portraits still require production database, auth, and R2 configuration for live verification. Groq extraction, Groq search interpretation, and ElevenLabs voice capture use server-side keys and durable usage caps, but provider calls have only been mock-tested in this checkout. The manual demo requires no service credentials; AI and voice are optional and use a signed, short-lived demo session with small shared and per-session caps when configured.
@@ -89,4 +90,4 @@ tests/                  Vitest and isolated integration tests
 
 ## Privacy
 
-The demo contains authored fictional records and reserved fictional telephone numbers. Ordinary search runs locally, and free-text queries are not placed in URLs. The service worker caches public shell assets only, not private account pages, API responses, or portraits. See the [Privacy page](app/privacy/page.tsx) for what is sent when an account holder or demo visitor explicitly chooses extraction, memory interpretation, or transcription.
+The demo contains authored fictional records and reserved fictional telephone numbers. Ordinary search runs locally, and free-text queries are not placed in URLs. Page views are counted with Vercel Web Analytics, which Vercel describes as cookieless and aggregate. The service worker caches public shell assets only, not private account pages, API responses, or portraits. See the [Privacy page](app/privacy/page.tsx) for what is sent when an account holder or demo visitor explicitly chooses extraction, memory interpretation, or transcription.

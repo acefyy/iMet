@@ -1,7 +1,20 @@
-.page-transition { position: fixed; inset: 0; z-index: 9999; visibility: hidden; pointer-events: none; overflow: clip; contain: strict; color: var(--imet-butter); }
+.page-transition { position: fixed; inset: 0; z-index: 9999; visibility: hidden; pointer-events: none; overflow: clip; color: var(--imet-butter); }
 .page-transition[data-active=true] { visibility: visible; }
-.page-transition[data-active=true]:not([data-phase=enter]) { pointer-events: auto; }
-.transition__canvas { display: block; width: 100%; height: 100%; }
+.transition__svg { position: absolute; display: block; width: 130%; height: 130%; top: -15%; left: -15%; }
+.transition__shape { color: inherit; stroke-dasharray: 0px, 999999px; stroke-dashoffset: -5106.16px; stroke-width: 5%; }
+/* The measured full-cover state lets refresh reveal immediately, before hydration. */
+.page-transition[data-initial=true] { visibility: visible; animation: transition-startup-end 700ms step-end forwards; }
+.page-transition[data-initial=true] .transition__shape { animation: transition-startup-reveal 700ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+@keyframes transition-startup-reveal {
+  from { stroke-dasharray: 5106.16px, 0px; stroke-dashoffset: 0px; stroke-width: 33.3594%; }
+  to { stroke-dasharray: 0px, 5106.16px; stroke-dashoffset: -5106.16px; stroke-width: 0%; }
+}
+@keyframes transition-startup-end { to { visibility: hidden; } }
 .page-transition[data-reduced=true] { background: currentColor; }
-.page-transition[data-reduced=true] .transition__canvas { display: none; }
+.page-transition[data-reduced=true] .transition__svg { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .page-transition[data-initial=true] { background: currentColor; animation: transition-startup-fade 90ms linear forwards; }
+  .page-transition[data-initial=true] .transition__svg { visibility: hidden; }
+}
+@keyframes transition-startup-fade { to { opacity: 0; visibility: hidden; } }
 @media (forced-colors: active) { .page-transition { color: Canvas; } }

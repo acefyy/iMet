@@ -13,7 +13,7 @@ export default function PrivacyPage() {
     <h2>Resetting and offline use</h2>
     <p>Reset demo restores the original fictional records. You can also remove local demo data through your browser&apos;s site settings. The offline fallback caches only public app assets and a connection message. It does not queue changes for later upload.</p>
     <h2>When you open the site</h2>
-    <p>Your browser requests pages and assets from the host. The host and configured service providers may keep operational logs under their own policies. iMet does not include product analytics or third-party fonts in this preview.</p>
+    <p>Your browser requests pages and assets from the host. The host and configured service providers may keep operational logs under their own policies. iMet uses Vercel Web Analytics to count page views. Vercel describes it as cookieless and aggregate, using a short-lived hash instead of a persistent identifier. Fonts are served by the app itself.</p>
     <AppLink href="/demo/people">Back to demo</AppLink>
   </article>;
 }
