@@ -1,8 +1,9 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
-import { Select, SelectItem } from "@/components/base/select/select";
+import { RiArrowDownSLine } from "@remixicon/react";
 import { request } from "@/lib/client/request";
 
 export function Appearance() {
@@ -12,7 +13,14 @@ export function Appearance() {
   useEffect(() => setMounted(true), []);
 
   function changeAppearance(value: "system" | "light" | "dark") {
-    setTheme(value);
+    const canAnimate = typeof document.startViewTransition === "function" &&
+      document.documentElement.dataset.motion !== "paused" &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (canAnimate) {
+      document.startViewTransition(() => flushSync(() => setTheme(value)));
+    } else {
+      setTheme(value);
+    }
     appearanceSaveRef.current = appearanceSaveRef.current.then(async () => {
       try {
         const { settings } = await request<{ settings: { pauseMotion: boolean } }>("/api/account/account");
@@ -23,9 +31,18 @@ export function Appearance() {
     });
   }
 
-  return <Select label="Appearance" selectedKey={mounted ? theme ?? "system" : "system"}
-    onSelectionChange={(key) => { if (key === "system" || key === "light" || key === "dark") changeAppearance(key); }}
-    className="footer-theme">
-    <SelectItem id="system">System</SelectItem><SelectItem id="light">Light</SelectItem><SelectItem id="dark">Dark</SelectItem>
-  </Select>;
+  return <label className="footer-theme">
+    Appearance
+    <span>
+      <select value={mounted ? theme ?? "system" : "system"} onChange={(event) => {
+        const value = event.currentTarget.value;
+        if (value === "system" || value === "light" || value === "dark") changeAppearance(value);
+      }}>
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+      <RiArrowDownSLine size={18} aria-hidden />
+    </span>
+  </label>;
 }

@@ -214,30 +214,35 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
 
   return <>
     {!source && <StorageError />}
-    <section className="collection-intro"><div><h1 className="page-heading">Your <span className="marker">people</span></h1><p>A place, a conversation, a familiar face.</p></div></section>
+    <section className="collection-intro">
+      <h1 className="page-heading">Your <span className="ink-swipe">people</span></h1>
+      <AppLink href={`${basePath}/new`} leadingIcon={RiAddLine}>Add person</AppLink>
+    </section>
     {status === "loading" ? <CollectionLoading /> : status === "error" ? <section className="empty-state"><h2>Your collection could not open.</h2><p>{source?.error ?? remoteError ?? "Your saved data has not been replaced. Use the options above to try again."}</p>{source?.retry && <AppButton variant="secondary" onClick={source.retry}>Try again</AppButton>}</section> : <>
       <section className="search-region" aria-label="Search your people">
-        <div className="search-box" onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}>
-          <div className="memory-search-row">
-            <MemorySearch label="Who do you remember?" value={query} onChange={(value) => { setQuery(value); setInterpretError(null); if (activeInterpretation) clearInterpretation(); }} inputRef={input} onClear={clearSearch} onEnter={() => { void runInterpretation(); }} />
-            <AppButton type="button" variant="secondary" leadingIcon={RiSparklingLine} disabled={!query.trim() || interpretStatus === "loading" || searching} onClick={() => { void runInterpretation(); }}>{interpretStatus === "loading" ? "Finding…" : "Find from memory"}</AppButton>
+        <div className="collection-search">
+          <div className="search-box" onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}>
+            <div className="memory-search-row">
+              <MemorySearch label="Who do you remember?" value={query} onChange={(value) => { setQuery(value); setInterpretError(null); if (activeInterpretation) clearInterpretation(); }} inputRef={input} onClear={clearSearch} onEnter={() => { void runInterpretation(); }} />
+              <AppButton type="button" leadingIcon={RiSparklingLine} disabled={!query.trim() || interpretStatus === "loading" || searching} onClick={() => { void runInterpretation(); }}>{interpretStatus === "loading" ? "Finding…" : "Find from memory"}</AppButton>
+            </div>
           </div>
+          {!source && <div className="search-examples"><span>Try a detail:</span>{["Shopify", "Hassan", "Islamabad"].map((example) => <AppButton variant="secondary" className="example-label" key={example} aria-pressed={query === example} onClick={() => { clearInterpretation(); setQuery(example); input.current?.focus(); }}>{example}</AppButton>)}</div>}
+          <p className="search-help">Type a detail, or press Enter to describe someone.</p>
+          {interpretError && <p className="memory-search-note" role="alert">{interpretError} Ordinary search still works above.</p>}
+          {activeInterpretation && <p className="memory-search-note" role="status">Memory search interpreted this as: {describeCriteria(activeInterpretation.criteria).join(", ") || "no clear search terms"}. <AppButton type="button" variant="ghost" size="small" onClick={clearInterpretation}>Clear memory search</AppButton></p>}
         </div>
-        <div className="search-examples"><span>Try a detail:</span>{["Shopify", "Hassan", "Islamabad"].map((example) => <AppButton variant="secondary" className="example-label" key={example} aria-pressed={query === example} onClick={() => { clearInterpretation(); setQuery(example); input.current?.focus(); }}>{example}</AppButton>)}</div>
-        <p className="search-help">Search saved details, or press Enter to describe someone.</p>
-        {interpretError && <p className="memory-search-note" role="alert">{interpretError} Ordinary search still works above.</p>}
-        {activeInterpretation && <p className="memory-search-note" role="status">Memory search interpreted this as: {describeCriteria(activeInterpretation.criteria).join(", ") || "no clear search terms"}. <AppButton type="button" variant="ghost" size="small" onClick={clearInterpretation}>Clear memory search</AppButton></p>}
+        <div className="collection-filters" aria-label="Filter your people">
+          <Select label="City" selectedKey={filterCity ? `city-option-value:${encodeURIComponent(filterCity)}` : "city-option:all"} onSelectionChange={(key) => { const next = typeof key === "string" && key.startsWith("city-option-value:") ? decodeURIComponent(key.slice("city-option-value:".length)) : ""; setFilterCity(next); setPage(1); }}>
+            <SelectItem id="city-option:all">All cities</SelectItem>
+            {cities.map((city) => <SelectItem key={city} id={`city-option-value:${encodeURIComponent(city)}`}>{city}</SelectItem>)}
+          </Select>
+          <Select label="Tag" selectedKey={filterTag ? `tag-option-value:${encodeURIComponent(filterTag)}` : "tag-option:all"} onSelectionChange={(key) => { const next = typeof key === "string" && key.startsWith("tag-option-value:") ? decodeURIComponent(key.slice("tag-option-value:".length)) : ""; setFilterTag(next); setPage(1); }}>
+            <SelectItem id="tag-option:all">All tags</SelectItem>
+            {tags.map((tag) => <SelectItem key={tag} id={`tag-option-value:${encodeURIComponent(tag)}`}>{tag}</SelectItem>)}
+          </Select>
+        </div>
       </section>
-      <div className="collection-filters" aria-label="Filter your people">
-        <Select label="City" selectedKey={filterCity ? `city-option-value:${encodeURIComponent(filterCity)}` : "city-option:all"} onSelectionChange={(key) => { const next = typeof key === "string" && key.startsWith("city-option-value:") ? decodeURIComponent(key.slice("city-option-value:".length)) : ""; setFilterCity(next); setPage(1); }}>
-          <SelectItem id="city-option:all">All cities</SelectItem>
-          {cities.map((city) => <SelectItem key={city} id={`city-option-value:${encodeURIComponent(city)}`}>{city}</SelectItem>)}
-        </Select>
-        <Select label="Tag" selectedKey={filterTag ? `tag-option-value:${encodeURIComponent(filterTag)}` : "tag-option:all"} onSelectionChange={(key) => { const next = typeof key === "string" && key.startsWith("tag-option-value:") ? decodeURIComponent(key.slice("tag-option-value:".length)) : ""; setFilterTag(next); setPage(1); }}>
-          <SelectItem id="tag-option:all">All tags</SelectItem>
-          {tags.map((tag) => <SelectItem key={tag} id={`tag-option-value:${encodeURIComponent(tag)}`}>{tag}</SelectItem>)}
-        </Select>
-      </div>
       <Tabs selectedKey={view} onSelectionChange={(key) => { if (key === "all" || key === "favorites") updateOptions(key, sort); }} className="collection-tab-root">
         <div className="collection-toolbar">
           <TabList aria-label="Collection view" className="collection-tabs"><Tab id="all" className="collection-tab" icon={RiFolderUserLine} count={people.length}>All people</Tab><Tab id="favorites" className="collection-tab" icon={RiStarLine} count={people.filter((person) => person.favorite).length}>Favorites</Tab></TabList>
@@ -270,6 +275,5 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
         </TabPanel>)}
       </Tabs>
     </>}
-    <div className="mobile-add"><AppLink href={`${basePath}/new`} leadingIcon={RiAddLine}>Add person</AppLink></div>
   </>;
 }

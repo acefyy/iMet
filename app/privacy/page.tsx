@@ -2,7 +2,7 @@ import { AppLink } from "@/components/ui/actions";
 
 export default function PrivacyPage() {
   return <article className="prose-page">
-    <h1 className="page-heading">Your data in iMet</h1>
+    <h1 className="page-heading">Your <span className="ink-swipe">data</span> in iMet</h1>
     <p>The demo contains authored fictional people and reserved fictional phone numbers. Demo records and appearance choices stay in this browser and do not sync to an account. Ordinary demo search runs locally and no notes leave your browser unless you choose an AI or voice action.</p>
     <h2>Private account records</h2>
     <p>When account features are configured, your username, password hash, saved people, memories, favorites, preferences, and session data are stored by the iMet service. Account pages and APIs require a signed-in session and are not cached for offline use.</p>

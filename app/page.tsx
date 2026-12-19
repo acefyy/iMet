@@ -1,113 +1,107 @@
 import Link from "@/components/shell/navigation-link";
-import { RiArrowRightLine, RiSearchLine, RiShieldKeyholeLine, RiBookmarkLine, RiStarLine, RiFileTextLine, RiSparklingLine } from "@remixicon/react";
+import { RiArrowRightLine, RiArrowRightUpLine, RiMapPinLine, RiSearchLine, RiShieldKeyholeLine, RiStarFill } from "@remixicon/react";
 import { AppLink } from "@/components/ui/actions";
 import { RoughAnnotation } from "@/components/ui/rough-annotation";
 import { MemoryNote } from "@/components/people/memory-note";
 import { BadgeLanyard } from "@/components/people/lanyard";
 import { MemorySampler } from "@/components/people/memory-sampler";
 import { landingPerson } from "@/lib/demo/fixtures";
+import { initials } from "@/lib/domain/person";
+
+function PenArrow() {
+  return <svg className="pen-arrow" viewBox="0 0 98 56" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M4 6C19 35 61 39 64 19C67 1 27 17 51 38C60 46 78 48 93 42M81 35L94 42L85 53" />
+  </svg>;
+}
+
+function MeetingStory() {
+  return <section className="landing-story" id="how-it-works" aria-labelledby="story-title">
+    <h2 id="story-title">From hello to <span className="hand-note">“Oh, I remember!”</span></h2>
+    <ol className="story-steps">
+      <li>
+        <div className="story-sample" aria-hidden>
+          <div className="story-badge" data-color={landingPerson.color}>
+            <span>{initials(landingPerson.name)}</span>
+            <strong>{landingPerson.name}</strong>
+            <small><RiMapPinLine size={15} />{landingPerson.place}</small>
+          </div>
+          <PenArrow />
+        </div>
+        <h3>Save the introduction</h3>
+        <p>Give someone a badge. Add where you met and who introduced you, even if you missed their name.</p>
+      </li>
+      <li>
+        <div className="story-sample" aria-hidden>
+          <MemoryNote attach="tape" rotate={3} size={228}>
+            <p>Ali sketched tiny shops in a notebook. We talked about checkout.</p>
+          </MemoryNote>
+          <PenArrow />
+        </div>
+        <h3>Jot down the good bit</h3>
+        <p>Write a line about the conversation while it’s fresh, or record a voice note when voice is available.</p>
+      </li>
+      <li>
+        <div className="story-sample" aria-hidden>
+          <div className="story-stack"><div><RiStarFill size={25} /><span>{landingPerson.name}</span><small>{landingPerson.role}</small></div></div>
+        </div>
+        <h3>Pick up where you left off</h3>
+        <p>Search for a detail before you meet again. Star familiar faces to keep them together in a stack.</p>
+      </li>
+    </ol>
+  </section>;
+}
 
 export default function Home() {
-  return <>
+  return <div className="landing">
     <section className="landing-hero" aria-labelledby="hero-title">
       <div className="hero-copy">
-        <span className="hero-kicker stamp-meta">Personal memory desk</span>
-        <h1 id="hero-title" className="hero-heading">
-          Keep <RoughAnnotation type="circle" tone="peach" strokeWidth={2.5} immediate delay={260}>more</RoughAnnotation> than a{" "}
-          <RoughAnnotation type="highlight" tone="butter" immediate delay={120}>name.</RoughAnnotation>
-        </h1>
-        <p className="hero-description">Save who they are, where you met, and the one detail that brings them right back.</p>
+        <h1 id="hero-title">Keep more<br />than a <span className="ink-swipe">name.</span></h1>
+        <p>Save where you met, who introduced you, and the little thing you talked about. Find someone again by any detail you remember.</p>
         <div className="action-row">
           <AppLink href="/demo/people" trailingIcon={RiArrowRightLine}>Try demo</AppLink>
-          <AppLink href="/signup" variant="secondary">Create account</AppLink>
+          <AppLink href="/signup" variant="secondary" trailingIcon={RiArrowRightLine}>Create account</AppLink>
         </div>
-        <p className="hero-hint hand-note">No account needed to look around — just open a badge.</p>
-        <div className="hero-example">
-          <span className="meta muted stamp-meta">Try a real memory search</span>
-          <Link href="/demo/people/ali-raza">
-            <RiSearchLine size={18} aria-hidden />
-            <span>The Shopify designer I met through Hassan</span>
-            <RiArrowRightLine size={18} aria-hidden />
-          </Link>
-        </div>
+        <span className="hero-hint hand-note">No account needed to try it.</span>
       </div>
       <figure className="hero-art">
-        <div className="hero-stage-label" aria-hidden="true">
-          <RiBookmarkLine size={16} />
-          <span className="hand-note">Drag to swing · Click to flip</span>
-        </div>
-        <BadgeLanyard person={landingPerson} />
-        <MemoryNote heading="A detail worth keeping" attach="tape" rotate={-2} className="hero-memory-note">
-          <p>Met Ali at NIC Lahore through Hassan. He designs Shopify stores.</p>
-        </MemoryNote>
-        <figcaption className="hero-art-caption">Keep the little things that make someone familiar.</figcaption>
+        <BadgeLanyard person={landingPerson} compact fullSwing />
+        <figcaption className="hand-note"><span className="swing-hint">Drag to swing.<br /></span>Tap to flip!<PenArrow /></figcaption>
+        <svg className="pen-rays" viewBox="0 0 58 58" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" aria-hidden>
+          <path d="M6 27Q11 17 11 5M20 33L41 12M27 47L53 42" />
+        </svg>
+        <Link href={`/demo/people/${landingPerson.id}`} className="hero-clue">
+          <RiSearchLine size={18} aria-hidden />
+          <span>The Shopify designer<br />I met through Hassan</span>
+          <RiArrowRightUpLine size={18} aria-hidden />
+        </Link>
       </figure>
     </section>
 
-    <section className="landing-recall" aria-labelledby="recall-title">
+    <section className="landing-recall" id="recall" aria-labelledby="recall-title">
       <div className="recall-copy">
-        <span className="paper-label stamp-meta"><RiSparklingLine size={15} aria-hidden /> Instant recall</span>
-        <h2 id="recall-title">
-          The name is only the <RoughAnnotation type="underline" tone="focus" strokeWidth={2.5}>beginning.</RoughAnnotation>
-        </h2>
-        <p>You might remember a place, an introduction, or a passing conversation long before a name. Keep those fragments together on one card.</p>
-        <p className="recall-annotation hand-note">Start with the bit that stuck.</p>
-        <AppLink href="/demo/people" variant="secondary" trailingIcon={RiArrowRightLine}>Look through the collection</AppLink>
+        <h2 id="recall-title">Forgot the name?<br />Try the <RoughAnnotation type="underline" tone="focus" strokeWidth={3}>sketches.</RoughAnnotation></h2>
+        <p>Hassan introduced you to a designer in Lahore. All you remember is a notebook full of tiny shop sketches. Type “sketches” and there’s Ali.</p>
+        <AppLink href="/demo/people" variant="secondary" trailingIcon={RiArrowRightLine}>Explore the collection</AppLink>
       </div>
       <MemorySampler />
     </section>
 
-    <section className="landing-story" aria-labelledby="story-title">
-      <div className="story-header">
-        <span className="paper-label stamp-meta">How it works</span>
-        <h2 id="story-title">
-          Keep the person.<br />Keep the <RoughAnnotation type="highlight" tone="pistachio">context.</RoughAnnotation>
-        </h2>
-      </div>
-      <ol className="story-steps">
-        <li className="story-card">
-          <div className="story-card-top">
-            <span className="stamp-meta story-step-num">01</span>
-            <RiFileTextLine size={20} aria-hidden />
-          </div>
-          <h3>Start with a little context</h3>
-          <p>Open a badge to see who they are, where you met, and the note you left for yourself.</p>
-        </li>
-        <li className="story-card">
-          <div className="story-card-top">
-            <span className="stamp-meta story-step-num">02</span>
-            <RiSearchLine size={20} aria-hidden />
-          </div>
-          <h3>Find the familiar detail</h3>
-          <p>Search by a name, city, tag, or describe someone from memory in plain words.</p>
-        </li>
-        <li className="story-card">
-          <div className="story-card-top">
-            <span className="stamp-meta story-step-num">03</span>
-            <RiStarLine size={20} aria-hidden />
-          </div>
-          <h3>Keep them close</h3>
-          <p>Star people you meet often, flip through them as a stack, or record a quick voice note.</p>
-        </li>
-      </ol>
-    </section>
+    <MeetingStory />
 
     <section className="landing-privacy" aria-labelledby="privacy-title">
-      <div className="privacy-heading">
-        <RiShieldKeyholeLine size={32} aria-hidden />
-        <h2 id="privacy-title">
-          A <RoughAnnotation type="underline" tone="ink" strokeWidth={2.2}>private</RoughAnnotation> space to try it.
-        </h2>
+      <div>
+        <h2 id="privacy-title">Give iMet a spin.</h2>
+        <p>Open a badge, add a memory, or try finding someone with just a clue.</p>
+        <div className="action-row">
+          <AppLink href="/demo/people" trailingIcon={RiArrowRightLine}>Try demo</AppLink>
+          <span className="hand-note">No signup needed.</span>
+        </div>
       </div>
       <div className="privacy-copy">
-        <p>Your demo edits stay right in this browser. Add people, record memories, and search by any detail. AI suggestions and voice are optional when configured.</p>
-        <p>Page views are counted with Vercel Web Analytics. Your demo records leave this browser only when you choose an AI or voice action.</p>
-        <Link href="/privacy" className="privacy-link">Read about your demo data<RiArrowRightLine size={18} aria-hidden /></Link>
-      </div>
-      <div className="privacy-demo">
-        <AppLink href="/demo/people" trailingIcon={RiArrowRightLine}>Try demo</AppLink>
-        <span className="hand-note">No signup to explore.</span>
+        <h3><RiShieldKeyholeLine size={23} aria-hidden />Your demo data</h3>
+        <p>Edits stay in this browser. Only optional AI or voice actions send demo records out of it. Page views are counted separately.</p>
+        <Link href="/privacy">How privacy works <RiArrowRightUpLine size={18} aria-hidden /></Link>
       </div>
     </section>
-  </>;
+  </div>;
 }

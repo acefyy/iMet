@@ -38,6 +38,7 @@
   --imet-footer-line: #454a40;
   --imet-control-edge: #cbc8bb;
   --imet-action-edge: #c2a12e;
+  --imet-secondary-edge: color-mix(in srgb, var(--imet-lavender) 72%, var(--imet-dark-ink));
   --imet-paper-back: #e5e3da;
   --imet-note-paper: #fff1a6;
   --imet-note-paper-deep: #f7dd77;

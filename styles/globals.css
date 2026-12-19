@@ -5,6 +5,7 @@
 @import "./imet.css";
 @import "./ephemera.css";
 @import "./forms.css";
+@import "./landing.css";
 
 @source "../app";
 @source "../components";

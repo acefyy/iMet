@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import Image from "next/image";
-import { RiArrowLeftLine, RiArrowRightLine, RiMapPinLine } from "@remixicon/react";
+import { RiArrowLeftLine, RiArrowRightLine } from "@remixicon/react";
 import Link from "@/components/shell/navigation-link";
 import { AppButton, AppLink } from "@/components/ui/actions";
+import { BadgeLanyard } from "@/components/people/lanyard";
 import { FavoriteButton } from "@/components/people/person-card";
-import { PersonPortrait } from "@/components/people/person-portrait";
+import { useDemo } from "@/components/demo/demo-provider";
 import type { PersonSummary } from "@/lib/domain/person";
 
 interface PeopleStackProps {
@@ -18,6 +19,7 @@ interface PeopleStackProps {
 const SWIPE_THRESHOLD = 80;
 
 export function PeopleStack({ people, basePath = "/demo/people", onToggle }: PeopleStackProps) {
+  const { temporary } = useDemo();
   const [activeIndex, setActiveIndex] = useState(0);
   const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
   const [exitDirection, setExitDirection] = useState<-1 | 1 | 0>(0);
@@ -47,7 +49,7 @@ export function PeopleStack({ people, basePath = "/demo/people", onToggle }: Peo
         setActiveIndex((prev) => (((prev + delta) % total) + total) % total);
         setDrag({ x: 0, y: 0, active: false });
         setExitDirection(0);
-      }, 190);
+      }, 200);
       return;
     }
     setActiveIndex((prev) => (((prev + delta) % total) + total) % total);
@@ -146,28 +148,7 @@ export function PeopleStack({ people, basePath = "/demo/people", onToggle }: Peo
               }}
             >
               <div className="stack-card-body">
-                <span className="badge-head" aria-hidden="true">
-                  <Image src="/brand/symbol-ink.svg" width={24} height={24} alt="" />
-                  <span className="badge-slot" />
-                  <span />
-                </span>
-                <PersonPortrait name={person.name} imageUrl={person.imageKey} />
-                <h2 className="person-name" dir="auto">
-                  <Link href={`${basePath}/${person.id}`} className="stack-name-link" tabIndex={isFront ? 0 : -1}>
-                    {person.name}
-                  </Link>
-                </h2>
-                {person.role && <p className="person-role" dir="auto">{person.role}</p>}
-                {person.memory && <p className="stack-memory" dir="auto">“{person.memory}”</p>}
-                <div className="person-place">
-                  {person.city && <span dir="auto">{person.city}</span>}
-                  {person.place && (
-                    <span className="meeting-place" dir="auto">
-                      <RiMapPinLine size={14} aria-hidden />
-                      {person.place}
-                    </span>
-                  )}
-                </div>
+                <BadgeLanyard person={person} compact />
               </div>
               <div className="badge-footer">
                 <AppLink href={`${basePath}/${person.id}`} variant="ghost" size="small" trailingIcon={RiArrowRightLine} tabIndex={isFront ? 0 : -1}>

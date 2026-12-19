@@ -166,8 +166,7 @@ export function PersonEditor({ basePath, personId }: { basePath: "/demo/people" 
   return <div className="capture-layout">
     <section className="form-sheet" aria-labelledby="capture-title">
       <AppLink href={personId ? `${basePath}/${encodeURIComponent(personId)}` : basePath} variant="secondary" className="back-link" leadingIcon={RiArrowLeftLine}>Back to people</AppLink>
-      <span className="paper-label">{personId ? "A detail to keep current" : "A new person to remember"}</span>
-      <h1 id="capture-title" className="page-heading">{personId ? "Edit their details." : "Remember someone."}</h1>
+      <h1 id="capture-title" className="page-heading">{personId ? <>Edit their <span className="ink-swipe">details.</span></> : <>Remember <span className="ink-swipe">someone.</span></>}</h1>
       {!personId && <div className="capture-tabs" role="group" aria-label="How would you like to remember them?">
         <AppButton type="button" variant={mode === "voice" ? "primary" : "secondary"} disabled={busy || extracting} aria-pressed={mode === "voice"} leadingIcon={RiMicLine} onClick={() => selectMode("voice")}>Say it</AppButton>
         <AppButton type="button" variant={mode === "type" ? "primary" : "secondary"} disabled={busy || extracting} aria-pressed={mode === "type"} leadingIcon={RiText} onClick={() => selectMode("type")}>Type it</AppButton>
@@ -213,6 +212,6 @@ export function PersonEditor({ basePath, personId }: { basePath: "/demo/people" 
         <AppButton type="submit" leadingIcon={RiCheckLine} disabled={busy || saved}>{busy || saved ? "Saving…" : personId ? "Save changes" : "Save person"}</AppButton>
       </form>}
     </section>
-    <aside className="capture-preview" aria-label="Badge preview"><p className="paper-label">A person, in context</p><StaticBadge person={previewPerson} /></aside>
+    <aside className="capture-preview" aria-label="Badge preview"><StaticBadge person={previewPerson} /><p className="hand-note">Your badge preview</p></aside>
   </div>;
 }

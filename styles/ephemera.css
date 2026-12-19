@@ -20,6 +20,19 @@
   transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 80ms ease;
 }
 .ephemera-button svg { flex-shrink: 0; width: 18px; height: 18px; }
+:is(.ephemera-button--ink, .ephemera-button--paper).ephemera-button--md:not([aria-pressed]) {
+  min-height: 50px;
+  padding-inline: clamp(14px, 1.6vw, 22px);
+  font-size: 16px;
+  white-space: normal;
+  text-align: center;
+}
+@media (max-width: 767px) {
+  :is(.ephemera-button--ink, .ephemera-button--paper).ephemera-button--md:not([aria-pressed]) { min-height: 48px; padding-inline: 14px; font-size: 14px; }
+}
+@media (max-width: 360px) {
+  :is(.ephemera-button--ink, .ephemera-button--paper).ephemera-button--md:not([aria-pressed]) { padding-inline: 9px; }
+}
 .ephemera-button--sm { padding-inline: 12px; }
 .ephemera-button--lg { padding-inline: 20px; }
 .ephemera-button--icon { width: 44px; min-width: 44px; padding: 0; }
@@ -30,12 +43,11 @@
 }
 .ephemera-button--ink:hover { background: color-mix(in srgb, var(--imet-butter) 88%, var(--imet-surface)); }
 .ephemera-button--paper {
-  background: var(--imet-surface);
-  color: var(--imet-ink);
-  border-color: var(--imet-line);
-  box-shadow: var(--elevation-control);
+  background: var(--imet-lavender);
+  color: var(--imet-dark-ink);
+  box-shadow: 0 2px 0 var(--imet-secondary-edge), var(--elevation-control);
 }
-.ephemera-button--paper:hover { background: var(--imet-surface-muted); }
+.ephemera-button--paper:hover { background: color-mix(in srgb, var(--imet-lavender) 88%, var(--imet-footer-ink)); }
 .ephemera-button--ghost { background: transparent; color: var(--imet-ink); border-color: transparent; }
 .ephemera-button--ghost:hover { background: var(--imet-surface-muted); }
 .ephemera-button--danger {
@@ -112,10 +124,6 @@
 .memory-note h2 { font-size: 14px; font-weight: 650; margin-bottom: 12px; text-wrap: initial; }
 .memory-note p { line-height: 1.65; overflow-wrap: anywhere; }
 .memory-note [lang=ur] { line-height: 1.9; font-family: var(--font-arabic); text-align: right; }
-.hero-art .memory-note { justify-self: end; width: min(80%, 280px); max-width: 280px; margin: 16px 12px 0 0; }
-.hero-art .memory-note .imet-sticky-note__face { padding: 20px 22px 22px; }
-.hero-art .memory-note h2 { font-size: 13px; }
-.hero-art .memory-note p { font-size: 14px; }
 .detail-content .memory-note { margin-block: 8px; }
 .detail-memory-note { max-width: 500px; }
 

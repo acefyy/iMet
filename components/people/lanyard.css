@@ -13,7 +13,7 @@
 .static-badge-phone { font-variant-numeric: tabular-nums; }
 .imet-lanyard--compact .imet-lanyard__stage[data-static=true], .imet-lanyard--compact .imet-lanyard__stage[data-static=true] .imet-lanyard__fallback { min-height: 400px; }
 .imet-lanyard .lanyard { position: relative; width: 100%; height: 100%; overflow: visible; }
-.lanyard-canvas { position: fixed; inset: 0; z-index: 20; display: block; width: 100vw; height: 100vh; pointer-events: none; }
+.lanyard-canvas { position: absolute; display: block; max-width: none; pointer-events: none; }
 .imet-lanyard__fallback { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; pointer-events: none; }
 .imet-lanyard__fallback .static-stage { height: 100%; min-height: 0; width: 100%; padding: 0 24px 32px; }
 .imet-lanyard__fallback .lanyard-strap { height: 80px; width: 32px; flex-shrink: 0; display: grid; place-items: center; border: 0; color: var(--imet-paper, #F7F6F2); }
@@ -28,10 +28,15 @@
 .imet-lanyard__back p { font: 400 16px/1.6 var(--font-body); }
 .imet-lanyard__back-brand { margin-top: auto; font: 600 20px/1 var(--font-display); }
 .imet-lanyard--compact .imet-lanyard__stage { height: 480px; }
-.imet-lanyard--compact .imet-lanyard__fallback .static-badge { width: 240px; min-height: 280px; padding: 24px; }
+.imet-lanyard--compact .imet-lanyard__fallback .static-badge { width: min(100%, 240px); min-height: 280px; padding: 20px; }
 .imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-initials { font-size: 28px; margin-block: 8px 16px; }
 .imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-name { font-size: 24px; }
-.imet-lanyard--compact .imet-lanyard__fallback .lanyard-strap { height: 48px; }
+.imet-lanyard--compact .imet-lanyard__fallback .lanyard-strap {
+  height: 88px;
+  width: 24px;
+  padding-top: 28px;
+  mask-image: linear-gradient(transparent, black 58%);
+}
 .imet-lanyard--compact .imet-lanyard__back { width: min(calc(100% - 48px), 280px); min-height: 0; padding: 24px; }
 @media (max-width: 767px) {
   .imet-lanyard__stage { height: 560px; }
@@ -42,17 +47,29 @@
   .imet-lanyard__fallback .static-badge .person-name { font-size: 28px; }
   .imet-lanyard__fallback .static-badge .person-initials { margin-block: 16px; }
   .imet-lanyard__back { min-height: 380px; padding: 24px; }
-  .imet-lanyard--compact .imet-lanyard__stage { height: 340px; }
-  .imet-lanyard--compact .imet-lanyard__fallback .static-badge { width: 220px; min-height: 250px; }
+  .imet-lanyard--compact .imet-lanyard__stage { height: 396px; }
+  .imet-lanyard--compact .imet-lanyard__fallback .static-badge { width: min(100%, 214px); min-height: 250px; }
   .imet-lanyard--compact .imet-lanyard__fallback .static-badge .person-initials { margin-block: 8px 16px; }
 }
 @media (forced-colors: active) {
   .imet-lanyard__back { border: 1px solid CanvasText; }
 }
 
-.imet-lanyard__stage[aria-busy=true] { cursor: default; }
-.imet-lanyard__loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: var(--imet-muted); }
-@media (prefers-reduced-motion: no-preference) {
-  .imet-lanyard__loading { animation: badge-wait 180ms ease-out 350ms backwards; }
-  @keyframes badge-wait { from { opacity: 0; } }
+.imet-lanyard__stage[aria-busy=true] .imet-lanyard__turn { pointer-events: auto; cursor: pointer; }
+.imet-lanyard__stage[aria-busy=true] .imet-lanyard__fallback { overflow: hidden; }
+.imet-lanyard--compact .imet-lanyard__stage[aria-busy=true] .static-stage { padding: 0; }
+.imet-lanyard--compact .imet-lanyard__stage[aria-busy=true] .static-badge {
+  width: min(72%, 232px);
+  min-height: 326px;
+  padding: 16px 19px;
+  align-content: start;
+}
+.imet-lanyard--compact .imet-lanyard__stage[aria-busy=true] .lanyard-strap { height: 106px; }
+.imet-lanyard--compact .imet-lanyard__stage[aria-busy=true] .badge-slot { margin-bottom: 6px; }
+.imet-lanyard--compact .imet-lanyard__stage[aria-busy=true] .static-badge-brand { padding-top: 10px; }
+@media (max-width: 767px) {
+  .imet-lanyard--compact .imet-lanyard__stage[aria-busy=true] .lanyard-strap { height: 85px; }
+  .imet-lanyard--compact .imet-lanyard__stage[aria-busy=true] .static-badge { width: min(72%, 192px); min-height: 270px; padding: 12px 16px; }
+  .imet-lanyard--compact .imet-lanyard__stage[aria-busy=true] .static-badge .person-name { font-size: 20px; }
+  .imet-lanyard--compact .imet-lanyard__stage[aria-busy=true] .static-badge :is(.person-role, .static-badge-city, .static-badge-phone) { margin-top: 4px; font-size: 13px; }
 }

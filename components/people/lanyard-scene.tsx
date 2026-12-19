@@ -7,12 +7,13 @@ import { displayDate, displayPhone, initials, type DemoPerson } from "@/lib/demo
 interface LanyardSceneProps {
   person: DemoPerson;
   compact: boolean;
+  fullSwing: boolean;
   flipped: boolean;
   onFlip: (flipped: boolean) => void;
   onReady: () => void;
   onFailure: () => void;
 }
-interface BadgeImages { front: string; back: string; strap: string; color: string; ink: string }
+interface BadgeImages { front: HTMLCanvasElement; back: HTMLCanvasElement; strap: HTMLCanvasElement; color: string; ink: string }
 
 function wrapText(context: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, lineHeight: number, maxLines: number) {
   const words = text.trim().split(/\s+/u);
@@ -38,29 +39,30 @@ function wrapText(context: CanvasRenderingContext2D, text: string, x: number, y:
   return Math.min(lines.length, maxLines) * lineHeight;
 }
 
-async function badgeImages(person: DemoPerson): Promise<BadgeImages> {
-  await document.fonts.ready;
+async function badgeImages(person: DemoPerson, compact: boolean): Promise<BadgeImages> {
   const symbol = new Image();
   symbol.src = "/brand/symbol-ink.svg";
-  await symbol.decode();
-  let portrait: HTMLImageElement | null = null;
-  if (person.imageKey) {
-    const image = new Image();
-    image.src = person.imageKey;
-    try { await image.decode(); portrait = image; } catch { portrait = null; }
-  }
+  const photo = person.imageKey ? new Image() : null;
+  if (photo && person.imageKey) photo.src = person.imageKey;
   const tokens = getComputedStyle(document.documentElement);
   const color = tokens.getPropertyValue(`--imet-${person.color}`).trim();
   const ink = tokens.getPropertyValue("--imet-dark-ink").trim();
   const heading = tokens.getPropertyValue("--font-bricolage").trim() || "sans-serif";
   const body = tokens.getPropertyValue("--font-geist").trim() || "sans-serif";
+  const [portrait] = await Promise.all([
+    photo?.decode().then(() => photo).catch(() => null),
+    symbol.decode(),
+    document.fonts.load(`600 62px ${heading}`),
+    document.fonts.load(`500 42px ${body}`),
+  ]);
   const face = (back: boolean) => {
     const canvas = document.createElement("canvas");
-    canvas.width = 1536;
-    canvas.height = 2160;
+    const scale = compact ? 0.75 : 1.5;
+    canvas.width = 1024 * scale;
+    canvas.height = 1440 * scale;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Badge printing is unavailable");
-    ctx.scale(1.5, 1.5);
+    ctx.scale(scale, scale);
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, 1024, 1440);
     ctx.fillStyle = ink;
@@ -130,7 +132,7 @@ async function badgeImages(person: DemoPerson): Promise<BadgeImages> {
     ctx.drawImage(symbol, margin, 1300, 70, 70);
     ctx.font = `600 38px ${heading}`;
     ctx.fillText("iMet", margin + 96, 1314);
-    return canvas.toDataURL("image/png");
+    return canvas;
   };
   const strap = document.createElement("canvas");
   strap.width = 1024;
@@ -145,18 +147,18 @@ async function badgeImages(person: DemoPerson): Promise<BadgeImages> {
   strapContext.textAlign = "center";
   strapContext.fillText("iMet", 256, 100);
   strapContext.fillText("iMet", 768, 100);
-  return { front: face(false), back: face(true), strap: strap.toDataURL("image/png"), color, ink };
+  return { front: face(false), back: face(true), strap, color, ink };
 }
 
-export default function LanyardScene({ person, compact, flipped, onFlip, onReady, onFailure }: LanyardSceneProps) {
+export default function LanyardScene({ person, compact, fullSwing, flipped, onFlip, onReady, onFailure }: LanyardSceneProps) {
   const [images, setImages] = useState<BadgeImages | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
     let active = true;
-    badgeImages(person).then((result) => { if (active) setImages(result); }).catch(() => { if (active) setError(true); });
+    badgeImages(person, compact).then((result) => { if (active) setImages(result); }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [person.name, person.role, person.city, person.phone, person.color, person.imageKey, person.memory, person.place, person.metOn, person.introducedBy]);
+  }, [compact, person.name, person.role, person.city, person.phone, person.color, person.imageKey, person.memory, person.place, person.metOn, person.introducedBy]);
   useEffect(() => { if (error) onFailure(); }, [error, onFailure]);
   if (!images || error) return null;
-  return <Lanyard frontImage={images.front} backImage={images.back} strapImage={images.strap} cardColor={images.color} strapColor={images.ink} finish="matte" cornerRadius={0.3} size={compact ? 0.74 : 0.82} strapLength={compact ? 0.24 : 0.08} breeze={0} damping={0.65} flipped={flipped} onFlip={onFlip} onReady={onReady} onFailure={onFailure} />;
+  return <Lanyard frontImage={images.front} backImage={images.back} strapImage={images.strap} cardColor={images.color} strapColor={images.ink} finish="matte" cornerRadius={0.3} size={compact ? 0.68 : 0.82} strapLength={compact ? 0.42 : 0.08} fadeStrap={compact} fullSwing={fullSwing} intro={!compact} breeze={0} damping={0.65} flipped={flipped} onFlip={onFlip} onReady={onReady} onFailure={onFailure} />;
 }

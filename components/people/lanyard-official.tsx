@@ -25,9 +25,12 @@ interface PathLike {
   bezierCurveTo(c1x: number, c1y: number, c2x: number, c2y: number, x: number, y: number): unknown;
 }
 
+type PrintSource = string | HTMLCanvasElement;
+type PrintImage = HTMLImageElement | HTMLCanvasElement;
+
 export interface LanyardProps {
-  frontImage?: string;
-  backImage?: string;
+  frontImage?: PrintSource;
+  backImage?: PrintSource;
   imageFit?: ImageFit;
   cardColor?: string;
   orientation?: Orientation;
@@ -36,9 +39,11 @@ export interface LanyardProps {
   size?: number;
   anchor?: Anchor;
   strapLength?: number;
-  strapImage?: string;
+  strapImage?: PrintSource;
   strapColor?: string;
   strapWidth?: number;
+  fadeStrap?: boolean;
+  fullSwing?: boolean;
   metal?: Metal;
   gravity?: number;
   damping?: number;
@@ -55,8 +60,8 @@ export interface LanyardProps {
 }
 
 interface Settings {
-  frontImage?: string;
-  backImage?: string;
+  frontImage?: PrintSource;
+  backImage?: PrintSource;
   imageFit: ImageFit;
   cardColor: string;
   orientation: Orientation;
@@ -65,7 +70,7 @@ interface Settings {
   size: number;
   anchor: Anchor;
   strapLength: number;
-  strapImage?: string;
+  strapImage?: PrintSource;
   strapColor: string;
   strapWidth: number;
   metal: Metal;
@@ -78,9 +83,9 @@ interface Settings {
 }
 
 interface Images {
-  front: HTMLImageElement | null;
-  back: HTMLImageElement | null;
-  strap: HTMLImageElement | null;
+  front: PrintImage | null;
+  back: PrintImage | null;
+  strap: PrintImage | null;
 }
 
 interface CardLayout {
@@ -160,7 +165,7 @@ interface Physics {
 interface Applied {
   layoutKey?: string;
   framingKey?: string;
-  imageKey?: string;
+  sources?: Pick<Settings, 'frontImage' | 'backImage' | 'strapImage'>;
   faceKey?: string;
   strapColor?: string;
   strapScale?: number;
@@ -367,13 +372,14 @@ const traceRoundedRect = (path: PathLike, x: number, y: number, width: number, h
 };
 
 const loadImage = (
-  cache: Map<string, Promise<HTMLImageElement | null>>,
-  url?: string
-): Promise<HTMLImageElement | null> => {
+  cache: Map<string, Promise<PrintImage | null>>,
+  url?: PrintSource
+): Promise<PrintImage | null> => {
+  if (typeof url !== 'string') return Promise.resolve(url ?? null);
   if (!url) return Promise.resolve(null);
   const cached = cache.get(url);
   if (cached) return cached;
-  const promise = new Promise<HTMLImageElement | null>(resolve => {
+  const promise = new Promise<PrintImage | null>(resolve => {
     const image = new Image();
     image.crossOrigin = 'anonymous';
     image.decoding = 'async';
@@ -591,7 +597,7 @@ const buildWeaveTexture = () => {
 
 const drawFitted = (
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: PrintImage,
   width: number,
   height: number,
   fit: ImageFit
@@ -602,7 +608,7 @@ const drawFitted = (
   ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
 };
 
-const paintFace = (canvas: HTMLCanvasElement, image: HTMLImageElement | null, color: Rgb, fit: ImageFit) => {
+const paintFace = (canvas: HTMLCanvasElement, image: PrintImage | null, color: Rgb, fit: ImageFit) => {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.fillStyle = toCss(color);
@@ -610,7 +616,7 @@ const paintFace = (canvas: HTMLCanvasElement, image: HTMLImageElement | null, co
   if (image) drawFitted(ctx, image, canvas.width, canvas.height, fit);
 };
 
-const paintStrap = (canvas: HTMLCanvasElement, image: HTMLImageElement | null, color: Rgb) => {
+const paintStrap = (canvas: HTMLCanvasElement, image: PrintImage | null, color: Rgb) => {
   const across = 192;
   const along = image ? Math.max(64, Math.round((image.width / image.height) * across)) : across * 2;
   canvas.width = across;
@@ -894,6 +900,8 @@ const Lanyard = ({
   strapImage,
   strapColor = '#111111',
   strapWidth = 0.65,
+  fadeStrap = false,
+  fullSwing = false,
   metal = 'silver',
   gravity = 1,
   damping = 0.5,
@@ -963,7 +971,7 @@ const Lanyard = ({
     canvas.className = 'lanyard-canvas';
     canvas.style.visibility = 'hidden';
     canvas.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(canvas);
+    container.appendChild(canvas);
 
     const anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
     const scene = new THREE.Scene();
@@ -976,7 +984,7 @@ const Lanyard = ({
     fillLight.position.set(3, -1, 4);
     scene.add(keyLight, fillLight);
 
-    const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
+    const imageCache = new Map<string, Promise<PrintImage | null>>();
     const images: Images = { front: null, back: null, strap: null };
     const frontCanvas = document.createElement('canvas');
     const backCanvas = document.createElement('canvas');
@@ -1021,6 +1029,8 @@ const Lanyard = ({
     const metalMaterial = new THREE.MeshStandardMaterial({ metalness: 1 });
     const bandMaterial = new THREE.MeshPhysicalMaterial({
       map: strapTexture,
+      vertexColors: fadeStrap,
+      transparent: fadeStrap,
       normalMap: weave,
       normalScale: new THREE.Vector2(0.7, 0.7),
       roughness: 0.68,
@@ -1040,6 +1050,15 @@ const Lanyard = ({
     scene.add(cardGroup);
 
     const bandGeometry = buildBandGeometry(SAMPLES);
+    if (fadeStrap) {
+      // Alpha follows the ribbon from its anchor, even when the badge swings out of the stage.
+      const colors = new THREE.BufferAttribute(new Float32Array(bandGeometry.getAttribute('position').count * 4), 4);
+      for (let i = 0; i < colors.count; i++) {
+        const row = Math.floor(i / BAND_COLUMNS.length);
+        colors.setXYZW(i, 1, 1, 1, THREE.MathUtils.smoothstep(row / (SAMPLES - 1), 0, 0.55));
+      }
+      bandGeometry.setAttribute('color', colors);
+    }
     const band = new THREE.Mesh(bandGeometry, bandMaterial);
     band.frustumCulled = false;
     scene.add(band);
@@ -1057,6 +1076,21 @@ const Lanyard = ({
     const tuck = new THREE.Vector3();
     const curve = new THREE.CatmullRomCurve3(controls, false, 'centripetal');
     const view = { width: 1, height: 1 };
+    const surface = { width: 1, height: 1, left: NaN, top: NaN };
+
+    // Move the drawing surface, not the anchor. Once the badge rests the canvas
+    // stays in document coordinates and scrolls with the rest of the hero.
+    const frameSurface = () => {
+      const rect = container.getBoundingClientRect();
+      const left = fullSwing ? -rect.left : 0;
+      const top = fullSwing ? -rect.top : 0;
+      if (left === surface.left && top === surface.top) return;
+      surface.left = left;
+      surface.top = top;
+      canvas.style.left = `${left}px`;
+      canvas.style.top = `${top}px`;
+      camera.setViewOffset(view.width, view.height, left, top, surface.width, surface.height);
+    };
     let layout = cardLayout('portrait', 0.3);
     let applied: Applied = {};
     let strapScale = STRAP_WIDTH;
@@ -1075,8 +1109,8 @@ const Lanyard = ({
     const paintFaces = () => {
       const s = settingsRef.current!;
       const color = parseColor(s.cardColor, [1, 1, 1]);
-      const width = FACE_WIDTH;
-      const height = Math.round((FACE_WIDTH * layout.height) / layout.width);
+      const width = images.front instanceof HTMLCanvasElement ? images.front.width : FACE_WIDTH;
+      const height = Math.round((width * layout.height) / layout.width);
       if (frontCanvas.width !== width || frontCanvas.height !== height) {
         frontCanvas.width = width;
         frontCanvas.height = height;
@@ -1112,6 +1146,8 @@ const Lanyard = ({
       camera.aspect = aspect;
       camera.position.set(0, 0, viewHeight / 2 / Math.tan((FOV * Math.PI) / 360));
       camera.lookAt(0, 0, 0);
+      surface.left = NaN;
+      frameSurface();
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       foilUniforms.foilKey.value.set(-2.5, 4, 6).normalize().transformDirection(camera.matrixWorldInverse);
@@ -1156,8 +1192,9 @@ const Lanyard = ({
         }
       }
 
-      const imageKey = `${s.frontImage}|${s.backImage}|${s.strapImage}`;
-      if (imageKey !== applied.imageKey) {
+      const changed = !applied.sources || s.frontImage !== applied.sources.frontImage ||
+        s.backImage !== applied.sources.backImage || s.strapImage !== applied.sources.strapImage;
+      if (changed) {
         const token = ++imageToken;
         Promise.all([
           loadImage(imageCache, s.frontImage),
@@ -1174,7 +1211,7 @@ const Lanyard = ({
           images.strap = strap;
           paintFaces();
           repaintStrap();
-          // The canvas lives outside the React stage. Reveal only a printed frame.
+          // Reveal only a printed frame.
           render();
           canvas.style.visibility = 'visible';
           lifecycleRef.current.onReady?.();
@@ -1183,8 +1220,8 @@ const Lanyard = ({
         });
       }
       const faceKey = `${layoutKey}|${s.cardColor}|${s.imageFit}`;
-      if (faceKey !== applied.faceKey) paintFaces();
-      if (s.strapColor !== applied.strapColor) repaintStrap();
+      if (!changed && faceKey !== applied.faceKey) paintFaces();
+      if (!changed && s.strapColor !== applied.strapColor) repaintStrap();
 
       const finish = FINISHES[s.finish] || FINISHES.glossy;
       const card = parseColor(s.cardColor, [1, 1, 1]);
@@ -1212,7 +1249,7 @@ const Lanyard = ({
       }
       canvas.style.touchAction = s.interactive ? 'pan-y' : 'auto';
 
-      applied = { layoutKey, framingKey, imageKey, faceKey, strapColor: s.strapColor, strapScale };
+      applied = { layoutKey, framingKey, sources: s, faceKey, strapColor: s.strapColor, strapScale };
       start();
     };
 
@@ -1295,14 +1332,8 @@ const Lanyard = ({
       clampGroup.position.copy(hang);
     };
 
-    // Extend the stage's projection across the viewport without changing badge scale.
-    const frameViewport = () => {
-      const rect = container.getBoundingClientRect();
-      camera.setViewOffset(view.width, view.height, -rect.left, -rect.top, window.innerWidth, window.innerHeight);
-    };
-
     const render = () => {
-      frameViewport();
+      if (fullSwing) frameSurface();
       cardGroup.position.copy(sim.body.position);
       cardGroup.quaternion.copy(sim.body.quaternion);
       updateBand();
@@ -1351,11 +1382,11 @@ const Lanyard = ({
       }
       render();
       const resting = sim.calm > 1.2 && !sim.grab && current.breeze === 0;
-      if (visible && !resting) raf = requestAnimationFrame(tick);
+      if ((visible || sim.grab) && !resting) raf = requestAnimationFrame(tick);
     };
 
     const start = () => {
-      if (raf || !visible || !alive) return;
+      if (raf || (!visible && !sim.grab) || !alive) return;
       sim.calm = 0;
       last = performance.now();
       raf = requestAnimationFrame(tick);
@@ -1411,7 +1442,7 @@ const Lanyard = ({
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      if (!settingsRef.current!.interactive || event.button > 0) return;
+      if (!settingsRef.current!.interactive || !event.isPrimary || event.button > 0 || !visible) return;
       toPointer(event);
       const hit = pickCard();
       if (!hit) return;
@@ -1460,27 +1491,33 @@ const Lanyard = ({
       if (pickCard()) event.preventDefault();
     };
 
-    container.addEventListener('pointerdown', onPointerDown, true);
+    const inputRoot = fullSwing ? document.documentElement : container;
+    inputRoot.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
     canvas.addEventListener('lostpointercapture', onPointerUp);
-    container.addEventListener('touchstart', onTouchStart, { passive: false, capture: true });
+    inputRoot.addEventListener('touchstart', onTouchStart, { passive: false, capture: true });
 
     const resize = () => {
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      surface.width = fullSwing ? document.documentElement.clientWidth : view.width;
+      surface.height = fullSwing ? window.innerHeight : view.height;
+      surface.left = NaN;
+      renderer.setSize(surface.width, surface.height);
       apply();
-      render();
+      if (canvas.style.visibility === 'visible') render();
     };
 
+    // A partially visible badge can settle at a viewport edge. Reframe it
+    // when scrolling exposes more of the page, even if physics is asleep.
     const onScroll = () => {
-      if (alive) render();
+      if (visible && !raf && canvas.style.visibility === 'visible') render();
     };
+    if (fullSwing) window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', resize);
-    window.addEventListener('scroll', onScroll, true);
 
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(container);
@@ -1512,14 +1549,14 @@ const Lanyard = ({
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
-      container.removeEventListener('pointerdown', onPointerDown, true);
+      inputRoot.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
       canvas.removeEventListener('lostpointercapture', onPointerUp);
-      container.removeEventListener('touchstart', onTouchStart, true);
+      inputRoot.removeEventListener('touchstart', onTouchStart, true);
       window.removeEventListener('resize', resize);
-      window.removeEventListener('scroll', onScroll, true);
+      if (fullSwing) window.removeEventListener('scroll', onScroll);
       setCursor('');
       [bodyMesh, frontMesh, backMesh, ring, clampMesh, eyelet, band].forEach(mesh => mesh.geometry?.dispose());
       [frontMaterial, backMaterial, edgeMaterial, metalMaterial, bandMaterial].forEach(material => material.dispose());
@@ -1528,7 +1565,7 @@ const Lanyard = ({
       renderer.dispose();
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
     };
-  }, []);
+  }, [fadeStrap, fullSwing]);
 
   return <div ref={containerRef} className={`lanyard ${className}`.trim()} style={style} />;
 };

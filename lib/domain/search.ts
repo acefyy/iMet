@@ -27,8 +27,13 @@ export function matchExcerpt(person: PersonSummary, query: string): { field: str
     const normalizedValue = normalizeText(value);
     const word = words.find((term) => normalizedValue.includes(term));
     if (!word) continue;
-    const index = normalizedValue.indexOf(word);
-    return { field, text: value.slice(Math.max(0, index - 32), Math.min(value.length, Math.max(index + word.length + 64, 100))), match: value.slice(index, index + word.length) };
+    // Normalization collapses punctuation and spaces, so its offsets may not match the printed note.
+    const literalIndex = value.toLocaleLowerCase().indexOf(word);
+    const index = literalIndex >= 0 ? literalIndex : normalizedValue.indexOf(word);
+    const start = index > 32 ? value.lastIndexOf(" ", index - 32) + 1 : 0;
+    const end = Math.max(index + word.length + 64, 100);
+    const text = value.slice(start, end);
+    return { field, text: `${start ? "…" : ""}${text}${end < value.length ? "…" : ""}`, match: value.slice(index, index + word.length) };
   }
   return null;
 }

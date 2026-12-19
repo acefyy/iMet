@@ -11,6 +11,7 @@ const LanyardScene = lazy(() => import("./lanyard-scene"));
 export interface BadgeLanyardProps {
   person: DemoPerson;
   compact?: boolean;
+  fullSwing?: boolean;
   className?: string;
 }
 
@@ -22,7 +23,7 @@ class WebGLBoundary extends Component<{ children: ReactNode; onFailure: () => vo
 }
 
 /** Keep the complete badge readable when motion or WebGL is unavailable. */
-export function BadgeLanyard({ person, compact = false, className }: BadgeLanyardProps) {
+export function BadgeLanyard({ person, compact = false, fullSwing = false, className }: BadgeLanyardProps) {
   const descriptionId = useId();
   const [reducedMotion, setReducedMotion] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
@@ -45,12 +46,11 @@ export function BadgeLanyard({ person, compact = false, className }: BadgeLanyar
 
   return <section className={cx("imet-lanyard", compact && "imet-lanyard--compact", className)} aria-label={`${person.name}'s badge`}>
     <div className="imet-lanyard__stage" data-static={showFallback} aria-busy={pending}>
-      <button type="button" className="imet-lanyard__turn" disabled={pending}
+      <button type="button" className="imet-lanyard__turn"
         aria-label={`Turn ${person.name}'s badge`} aria-pressed={flipped} aria-describedby={descriptionId}
         onClick={() => setFlipped((value) => !value)} />
       <div className="imet-lanyard__visual" aria-hidden="true">
-        {pending && <span className="imet-lanyard__loading">Loading badge…</span>}
-        {showFallback && <div className="imet-lanyard__fallback">
+        {(showFallback || pending) && <div className="imet-lanyard__fallback">
           {flipped ? <div className="imet-lanyard__back" data-color={person.color}>
             <span className="imet-lanyard__back-label">How you know {person.name}</span>
             <p dir="auto">{person.memory || "No memory saved yet."}</p>
@@ -62,12 +62,12 @@ export function BadgeLanyard({ person, compact = false, className }: BadgeLanyar
         </div>}
         {animate && <WebGLBoundary onFailure={() => { setFailed(true); setReady(false); }}>
           <Suspense fallback={null}>
-            <LanyardScene key={person.id} person={person} compact={compact} flipped={flipped} onFlip={setFlipped} onReady={() => setReady(true)} onFailure={() => { setFailed(true); setReady(false); }} />
+            <LanyardScene key={person.id} person={person} compact={compact} fullSwing={fullSwing} flipped={flipped} onFlip={setFlipped} onReady={() => setReady(true)} onFailure={() => { setFailed(true); setReady(false); }} />
           </Suspense>
         </WebGLBoundary>}
       </div>
     </div>
-    <p id={descriptionId} className="sr-only">Click or tap the badge to turn it over. Use Enter or Space with a keyboard. Drag to move it.</p>
+    <p id={descriptionId} className="sr-only">Click or tap the badge to turn it over. Use Enter or Space with a keyboard. {animate && ready && "Drag to move it."}</p>
     <div className="sr-only" aria-live="polite" aria-atomic="true">
       {flipped ? <><p>A memory of {person.name}</p><p dir="auto">{person.memory || "No memory saved yet."}</p>{person.place && <p dir="auto">Met at {person.place}</p>}{person.metOn && <p>{displayDate(person.metOn)}</p>}{person.introducedBy && <p>Introduced by {person.introducedBy}</p>}</> : <><p dir="auto">{person.name}</p>{person.role && <p dir="auto">{person.role}</p>}{person.city && <p dir="auto">{person.city}</p>}{person.phone && <p>{displayPhone(person.phone)}</p>}</>}
     </div>

@@ -3,7 +3,7 @@
 import Link from "@/components/shell/navigation-link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { RiAddLine, RiFolderUserLine, RiLoginBoxLine, RiSettings3Line } from "@remixicon/react";
+import { RiLoginBoxLine, RiSettings3Line } from "@remixicon/react";
 import { AppLink } from "@/components/ui/actions";
 
 export function Header() {
@@ -17,15 +17,12 @@ export function Header() {
         <Image src="/brand/symbol-paper.svg" width={40} height={40} alt="" className="brand-symbol symbol-dark" priority />
         <span className="wordmark">iMet</span>
       </Link>
-      <nav className="header-nav" aria-label="Main navigation">
-        <Link className="nav-link nav-collection desktop-only" href={inDemo ? "/demo/people" : "/people"} aria-current={(inDemo && path === "/demo/people") || path === "/people" ? "page" : undefined}><RiFolderUserLine size={18} aria-hidden />Your collection</Link>
-        {inDemo && <AppLink href="/demo/people/new" variant="secondary" className="desktop-only" leadingIcon={RiAddLine}>Add person</AppLink>}
-        {inAccount && path.startsWith("/people") && <AppLink href="/people/new" variant="secondary" className="desktop-only" leadingIcon={RiAddLine}>Add person</AppLink>}
-        {inAccount && <AppLink href="/settings" variant="ghost" className="desktop-only" leadingIcon={RiSettings3Line}>Settings</AppLink>}
-        {!inDemo && !inAccount && <AppLink href="/login" variant="secondary" leadingIcon={RiLoginBoxLine}>Log in</AppLink>}
-        {((inDemo && path !== "/demo/people") || (inAccount && path !== "/people")) && <Link href={inDemo ? "/demo/people" : "/people"} className="nav-link mobile-collection-link">People</Link>}
-        {inAccount && path !== "/settings" && <Link href="/settings" className="nav-link mobile-settings-link">Settings</Link>}
-      </nav>
+      {!inDemo && <nav className="header-nav" aria-label="Main navigation">
+        {inAccount && path !== "/settings" && <AppLink href="/settings" variant="secondary" leadingIcon={RiSettings3Line}>Settings</AppLink>}
+        {path === "/settings" && <AppLink href="/people" variant="secondary">Back to people</AppLink>}
+        {!inAccount && path !== "/login" && <AppLink href="/login" variant="secondary" leadingIcon={RiLoginBoxLine}>Log in</AppLink>}
+        {path === "/login" && <AppLink href="/signup">Create account</AppLink>}
+      </nav>}
     </div>
   </header>;
 }

@@ -139,12 +139,12 @@ export function AccountSettings() {
   }
 
   if (loading) return <p role="status" className="form-sheet">Opening your account settings…</p>;
-  if (needsLogin) return <section className="account-gate"><p className="paper-label">Your private collection</p><h1 className="page-heading">Log in to your account.</h1><AccountForm mode="login" /></section>;
+  if (needsLogin) return <section className="account-gate"><p className="paper-label">Your private collection</p><AccountForm mode="login" /></section>;
   if (configurationError) return <section className="empty-state"><h1 className="page-heading">Account settings are not available yet.</h1><p>This server needs its account database configured. Your demo collection is still available on this device.</p><AppLink href="/demo/people">Open the demo</AppLink></section>;
   if (error && !account) return <section className="empty-state"><h1 className="page-heading">Settings could not open.</h1><p role="alert">{error}</p><AppButton variant="secondary" leadingIcon={RiRefreshLine} onClick={() => { void load(); }}>Try again</AppButton></section>;
 
   return <div className="settings-layout">
-    <header><p className="paper-label">Your private collection</p><h1 className="page-heading">Account settings.</h1><p className="muted">Signed in as <strong>{account?.username}</strong>. Created {account ? displayDate(account.createdAt) : ""}.</p></header>
+    <header><h1 className="page-heading">Account <span className="ink-swipe">settings.</span></h1><p className="muted">Signed in as <strong>{account?.username}</strong>. Created {account ? displayDate(account.createdAt) : ""}.</p></header>
     {error && <p className="form-error" role="alert">{error}</p>}
     {message && <p className="form-success" role="status">{message}</p>}
     <section className="form-sheet settings-section" aria-labelledby="appearance-title"><h2 id="appearance-title">Appearance</h2>

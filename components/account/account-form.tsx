@@ -54,9 +54,11 @@ export function AccountForm({ mode }: { mode: Mode }) {
     <AppButton onClick={() => window.location.assign(mode === "recover" ? "/login" : "/people")}>Continue{mode === "recover" ? " to login" : " to your collection"}</AppButton>
   </section>;
 
+  const title = titles[mode];
+  const lastWord = title.lastIndexOf(" ") + 1;
   return <section className="account-sheet form-sheet" aria-labelledby="account-title">
     <span className="paper-label">{mode === "register" ? "Your own collection" : mode === "recover" ? "Account recovery" : "Your people are here"}</span>
-    <h1 id="account-title" className="page-heading">{titles[mode]}</h1>
+    <h1 id="account-title" className="page-heading">{title.slice(0, lastWord)}<span className="ink-swipe">{title.slice(lastWord)}</span></h1>
     <p className="muted">{mode === "register" ? "Save the little details that make someone familiar. Just a username and password, no email needed." : mode === "recover" ? "Use your username and saved recovery code to choose a new password." : "Log in with your username and password."}</p>
     <form onSubmit={submit} className="form-stack" aria-busy={busy}>
       <Input name="username" label="Username" isRequired autoComplete="username" spellCheck="false" maxLength={24} minLength={3} pattern="[A-Za-z0-9_]{3,24}" hint={mode !== "login" ? "3–24 letters, numbers, or underscores. Usernames are not case-sensitive." : undefined} />
@@ -66,9 +68,9 @@ export function AccountForm({ mode }: { mode: Mode }) {
       <AppButton type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "register" ? "Create account" : mode === "recover" ? "Reset password" : "Log in"}</AppButton>
     </form>
     <div className="account-links">
-      <AppLink variant="ghost" href={mode === "login" ? "/signup" : "/login"}>{mode === "login" ? "Create account" : "Log in"}</AppLink>
+      <AppLink href={mode === "login" ? "/signup" : "/login"}>{mode === "login" ? "Create account" : "Log in"}</AppLink>
       {mode === "login" && <AppLink variant="ghost" href="/recover">Forgot your password?</AppLink>}
-      <AppLink variant="ghost" href="/demo/people">Try demo</AppLink>
+      <AppLink variant="secondary" href="/demo/people">Try demo</AppLink>
     </div>
   </section>;
 }
