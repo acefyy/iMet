@@ -47,7 +47,11 @@
   --font-body: var(--font-geist), "Noto Sans Arabic", Arial, sans-serif;
   --font-display: var(--font-bricolage), sans-serif;
   --font-arabic: "Noto Sans Arabic", Arial, sans-serif;
-  --elevation-control: 0 3px 0 var(--imet-control-edge), 1px 5px 8px rgb(51 41 29 / 7%);
+  --control-radius: 8px;
+  --badge-radius: 10px;
+  --elevation-action: 0 2px 0 var(--imet-action-edge), 1px 4px 8px rgb(51 41 29 / 12%);
+  --sheet-radius: 12px;
+  --elevation-control: 0 2px 6px rgb(51 41 29 / 9%);
   --elevation-paper: 0 1px 2px rgb(51 41 29 / 6%), 0 6px 16px rgb(51 41 29 / 5%);
   --elevation-note: 1px 3px 4px rgb(51 41 29 / 10%), 3px 9px 18px rgb(51 41 29 / 8%);
   --elevation-badge: 0 2px 4px rgb(51 41 29 / 8%), 5px 14px 28px rgb(51 41 29 / 12%);
@@ -72,7 +76,7 @@
   --imet-note-paper: #f2de91;
   --imet-note-paper-deep: #d1b95f;
   --imet-note-edge: #bca757;
-  --elevation-control: 0 3px 0 var(--imet-control-edge), 1px 5px 8px rgb(0 0 0 / 18%);
+  --elevation-control: 0 2px 6px rgb(0 0 0 / 20%);
   --elevation-paper: 0 1px 0 rgb(247 246 242 / 5%), 2px 8px 16px rgb(0 0 0 / 16%);
   --elevation-note: 1px 3px 4px rgb(0 0 0 / 18%), 3px 9px 18px rgb(0 0 0 / 18%);
   --elevation-badge: 0 1px 0 rgb(247 246 242 / 8%), 5px 14px 28px rgb(0 0 0 / 22%);

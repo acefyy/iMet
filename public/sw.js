@@ -1,9 +1,14 @@
-const CACHE = "imet-public-shell-v2";
-const PUBLIC_FILES = ["/offline.html", "/favicon.svg", "/favicon-light.svg", "/favicon-dark.svg", "/brand/symbol-ink.svg", "/brand/symbol-paper.svg", "/fonts/geist-variable.ttf", "/fonts/bricolage-grotesque-variable.ttf", "/icons/icon-192.png", "/icons/icon-512.png"];
+const CACHE = "imet-public-shell-v4";
+const PUBLIC_FILES = ["/offline.html", "/favicon.svg", "/favicon-light.svg", "/favicon-dark.svg", "/favicon.ico", "/apple-touch-icon.png", "/brand/symbol-ink.svg", "/brand/symbol-paper.svg", "/fonts/geist-variable.ttf", "/fonts/bricolage-grotesque-variable.ttf", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PUBLIC_FILES)));
-  self.skipWaiting();
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

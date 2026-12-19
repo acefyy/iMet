@@ -31,6 +31,6 @@ export function capabilities() {
     accounts: accountConfigured(),
     extraction: Boolean(accountConfigured() && process.env.GROQ_API_KEY && process.env.GROQ_MODEL && positiveLimit("GLOBAL_AI_DAILY_LIMIT")),
     transcription: Boolean(accountConfigured() && process.env.ELEVENLABS_API_KEY && process.env.ELEVENLABS_MODEL && positiveLimit("GLOBAL_TRANSCRIPTION_DAILY_SECONDS")),
-    images: Boolean(accountConfigured() && process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET_NAME),
+    images: Boolean(accountConfigured() && process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET_NAME && process.env.CRON_SECRET),
   };
 }

@@ -1,6 +1,7 @@
 import Link from "@/components/shell/navigation-link";
 import Image from "next/image";
 import { RiArrowRightUpLine } from "@remixicon/react";
+import { Appearance } from "@/components/shell/appearance";
 
 export function Footer() {
   return <footer className="site-footer">
@@ -14,7 +15,7 @@ export function Footer() {
         </nav>
       </div>
       <div className="footer-mast" aria-hidden="true"><Image src="/brand/symbol-paper.svg" width={120} height={120} alt="" /><span>iMet</span><span className="footer-bookmark" /></div>
-      <div className="footer-bottom"><p>iMet. A place for the people you remember.</p><span>A little context goes a long way.</span><Link href="#main">Back to the page</Link></div>
+      <div className="footer-bottom"><p>iMet. A place for the people you remember.</p><Appearance /><Link href="#main">Back to the page</Link></div>
     </div>
   </footer>;
 }

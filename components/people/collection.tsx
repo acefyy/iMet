@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { RiAddLine, RiSearchLine, RiCloseLine, RiFolderUserLine, RiStarLine } from "@remixicon/react";
-import { Input } from "@/components/base/input/input";
+import { RiAddLine, RiFolderUserLine, RiStarLine } from "@remixicon/react";
+import { MemorySearch } from "@/components/ui/memory-search";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Tabs, TabList, Tab, TabPanel } from "@/components/base/tabs/tabs";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationPrevious, PaginationNext } from "@/components/ephemera/pagination";
@@ -32,9 +32,11 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
   const sourcePeople = source?.people ?? demo.people;
   const sourceStatus = source?.status ?? demo.status;
   const toggleFavorite = source?.toggleFavorite ?? ((id: string) => { demo.toggleFavorite(id); });
-  const [remotePeople, setRemotePeople] = useState<PersonSummary[] | null>(null);
+  const [remoteResult, setRemoteResult] = useState<{ key: string; people: PersonSummary[] } | null>(null);
   const [remoteStatus, setRemoteStatus] = useState<"loading" | "ready" | "error">("ready");
+  const [remoteStatusKey, setRemoteStatusKey] = useState("");
   const [remoteError, setRemoteError] = useState<string | null>(null);
+  const [searchRevision, setSearchRevision] = useState(0);
   const [composing, setComposing] = useState(false);
   const [filterCity, setFilterCity] = useState("");
   const [filterTag, setFilterTag] = useState("");
@@ -73,19 +75,21 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
   }, [setView, setSort, setPage, setQuery, setCommittedQuery]);
 
   const remoteSearch = source?.search;
+  const searchKey = JSON.stringify([committedQuery, view, sort, filterCity, filterTag, searchRevision]);
   useEffect(() => {
     if (!remoteSearch) {
-      setRemotePeople(null);
+      setRemoteResult(null);
       setRemoteStatus("ready");
       setRemoteError(null);
       return;
     }
     let active = true;
+    setRemoteStatusKey(searchKey);
     setRemoteStatus("loading");
     setRemoteError(null);
     void remoteSearch({ query: committedQuery, view, sort, city: filterCity, tag: filterTag }).then((next) => {
       if (!active) return;
-      setRemotePeople(next);
+      setRemoteResult({ key: searchKey, people: next });
       setRemoteStatus("ready");
     }).catch((failure: unknown) => {
       if (!active) return;
@@ -93,18 +97,22 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
       setRemoteError(failure instanceof Error ? failure.message : "Your search could not be completed.");
     });
     return () => { active = false; };
-  }, [remoteSearch, committedQuery, view, sort, filterCity, filterTag]);
+  }, [remoteSearch, committedQuery, view, sort, filterCity, filterTag, searchKey]);
 
-  const people = remoteSearch ? (remotePeople ?? []) : sourcePeople;
-  const status = remoteSearch ? remoteStatus : sourceStatus;
   const cities = useMemo(() => [...new Set(sourcePeople.map((person) => person.city.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "en")), [sourcePeople]);
   const tags = useMemo(() => [...new Set(sourcePeople.flatMap((person) => person.tags.map((tag) => tag.trim())).filter(Boolean))].sort((a, b) => a.localeCompare(b, "en")), [sourcePeople]);
-  const matches = useMemo(() => remoteSearch ? people : findPeople(people, committedQuery, view === "favorites", sort, { city: filterCity, tag: filterTag }), [remoteSearch, people, committedQuery, view, sort, filterCity, filterTag]);
+  const people = sourcePeople;
+  const currentRemoteStatus = remoteStatusKey === searchKey ? remoteStatus : "loading";
+  const resultPeople = remoteSearch && remoteResult?.key === searchKey
+    ? remoteResult.people.map((person) => ({ ...person, favorite: sourcePeople.find((current) => current.id === person.id)?.favorite ?? person.favorite })).filter((person) => view !== "favorites" || person.favorite)
+    : remoteSearch ? [] : sourcePeople;
+  const status = sourceStatus;
+  const matches = useMemo(() => remoteSearch ? resultPeople : findPeople(resultPeople, committedQuery, view === "favorites", sort, { city: filterCity, tag: filterTag }), [remoteSearch, resultPeople, committedQuery, view, sort, filterCity, filterTag]);
   const totalPages = Math.max(1, Math.ceil(matches.length / PEOPLE_PER_PAGE));
   const currentPage = Math.min(page, totalPages);
   const firstIndex = (currentPage - 1) * PEOPLE_PER_PAGE;
   const visible = matches.slice(firstIndex, firstIndex + PEOPLE_PER_PAGE);
-  const searching = query !== committedQuery || remoteStatus === "loading";
+  const searching = query !== committedQuery || (Boolean(remoteSearch) && currentRemoteStatus === "loading");
   const pageHref = (next: number) => collectionHref({ view, sort, page: next }, "#people-results", basePath);
 
   useEffect(() => {
@@ -145,29 +153,30 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
     {status === "loading" ? <CollectionLoading /> : status === "error" ? <section className="empty-state"><h2>Your collection could not open.</h2><p>{source?.error ?? remoteError ?? "Your saved data has not been replaced. Use the options above to try again."}</p>{source?.retry && <AppButton variant="secondary" onClick={source.retry}>Try again</AppButton>}</section> : <>
       <section className="search-region" aria-label="Search your people">
         <div className="search-box" onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}>
-          <Input ref={input} label="Who do you remember?" placeholder="A name, a place, a conversation…" type="search" inputDir="auto" value={query} onChange={setQuery} leadingIcon={RiSearchLine} className="imet-field" fieldClassName="imet-input-shell" maxLength={200} autoComplete="off" trailingAddon={query ? <AppButton iconOnly variant="ghost" leadingIcon={RiCloseLine} aria-label="Clear search" onClick={clearSearch} /> : undefined} />
+          <MemorySearch label="Who do you remember?" value={query} onChange={setQuery} inputRef={input} onClear={clearSearch} />
         </div>
         <div className="search-examples"><span>Try a detail:</span>{["Shopify", "Hassan", "Islamabad"].map((example) => <AppButton variant="secondary" className="example-label" key={example} aria-pressed={query === example} onClick={() => { setQuery(example); input.current?.focus(); }}>{example}</AppButton>)}</div>
         <p className="search-help">Search by name, place, or a word from a memory.</p>
       </section>
       <div className="collection-filters" aria-label="Filter your people">
-        <Select label="City" selectedKey={filterCity || "all"} onSelectionChange={(key) => { const next = typeof key === "string" && key !== "all" ? key : ""; setFilterCity(next); setPage(1); }} className="imet-select" popoverClassName="imet-select-popover">
-          <SelectItem id="all">All cities</SelectItem>
-          {cities.map((city) => <SelectItem key={city} id={city}>{city}</SelectItem>)}
+        <Select label="City" selectedKey={filterCity ? `city-option-value:${encodeURIComponent(filterCity)}` : "city-option:all"} onSelectionChange={(key) => { const next = typeof key === "string" && key.startsWith("city-option-value:") ? decodeURIComponent(key.slice("city-option-value:".length)) : ""; setFilterCity(next); setPage(1); }}>
+          <SelectItem id="city-option:all">All cities</SelectItem>
+          {cities.map((city) => <SelectItem key={city} id={`city-option-value:${encodeURIComponent(city)}`}>{city}</SelectItem>)}
         </Select>
-        <Select label="Tag" selectedKey={filterTag || "all"} onSelectionChange={(key) => { const next = typeof key === "string" && key !== "all" ? key : ""; setFilterTag(next); setPage(1); }} className="imet-select" popoverClassName="imet-select-popover">
-          <SelectItem id="all">All tags</SelectItem>
-          {tags.map((tag) => <SelectItem key={tag} id={tag}>{tag}</SelectItem>)}
+        <Select label="Tag" selectedKey={filterTag ? `tag-option-value:${encodeURIComponent(filterTag)}` : "tag-option:all"} onSelectionChange={(key) => { const next = typeof key === "string" && key.startsWith("tag-option-value:") ? decodeURIComponent(key.slice("tag-option-value:".length)) : ""; setFilterTag(next); setPage(1); }}>
+          <SelectItem id="tag-option:all">All tags</SelectItem>
+          {tags.map((tag) => <SelectItem key={tag} id={`tag-option-value:${encodeURIComponent(tag)}`}>{tag}</SelectItem>)}
         </Select>
       </div>
       <Tabs selectedKey={view} onSelectionChange={(key) => { if (key === "all" || key === "favorites") updateOptions(key, sort); }} className="collection-tab-root">
         <div className="collection-toolbar">
           <TabList aria-label="Collection view" className="collection-tabs"><Tab id="all" className="collection-tab" icon={RiFolderUserLine} count={people.length}>All people</Tab><Tab id="favorites" className="collection-tab" icon={RiStarLine} count={people.filter((person) => person.favorite).length}>Favorites</Tab></TabList>
-          <div className="collection-sort"><Select label="Sort by" selectedKey={sort} onSelectionChange={(key) => { if (key === "added" || key === "met" || key === "name") updateOptions(view, key); }} className="imet-select" popoverClassName="imet-select-popover"><SelectItem id="added">Recently added</SelectItem><SelectItem id="met">Recently met</SelectItem><SelectItem id="name">Name</SelectItem></Select></div>
+          <div className="collection-sort"><Select label="Sort by" selectedKey={sort} onSelectionChange={(key) => { if (key === "added" || key === "met" || key === "name") updateOptions(view, key); }}><SelectItem id="added">Recently added</SelectItem><SelectItem id="met">Recently met</SelectItem><SelectItem id="name">Name</SelectItem></Select></div>
         </div>
         {(["all", "favorites"] as const).map((tab) => <TabPanel key={tab} id={tab}>
-          <p ref={statusMessage} tabIndex={-1} id="people-results" className="result-count collection-result-count" role="status" aria-live="polite">{searching ? "Searching…" : `${matches.length ? `${firstIndex + 1}–${firstIndex + visible.length} of ` : ""}${matches.length} ${matches.length === 1 ? "person" : "people"}${committedQuery.trim() ? " found" : view === "favorites" ? " in favorites" : " in this collection"}`}</p>
-          {visible.length ? <>
+          <p ref={statusMessage} tabIndex={-1} id="people-results" className="result-count collection-result-count" role="status" aria-live="polite">{searching ? "Searching…" : `${matches.length ? `${firstIndex + 1}–${firstIndex + visible.length} of ` : ""}${matches.length} ${matches.length === 1 ? "person" : "people"}${committedQuery.trim() ? " found" : filterCity || filterTag ? " match these filters" : view === "favorites" ? " in favorites" : " in this collection"}`}</p>
+          {remoteSearch && currentRemoteStatus === "error" && <div className="empty-state" role="alert"><p>{remoteError ?? "Your search could not be completed."}</p><AppButton variant="secondary" onClick={() => setSearchRevision((revision) => revision + 1)}>Try search again</AppButton></div>}
+          {searching || (remoteSearch && currentRemoteStatus === "error") ? null : visible.length ? <>
             <ul className="people-grid" aria-busy={searching}>{visible.map((person) => <PersonCard key={person.id} person={person} query={committedQuery} basePath={basePath} onToggle={source ? toggleFavorite : undefined} />)}</ul>
             {currentPage > 1 && <p className="page-position">Page {currentPage} of {totalPages}</p>}
             {totalPages > 1 && <Pagination ref={pagination} aria-label="Collection pages" className="collection-pagination"><PaginationContent>
@@ -176,9 +185,9 @@ export function Collection({ basePath = "/demo/people", source }: { basePath?: s
               <PaginationItem><PaginationNext href={currentPage < totalPages ? pageHref(currentPage + 1) : undefined} aria-disabled={currentPage === totalPages || undefined} tabIndex={currentPage === totalPages ? -1 : undefined} onClick={(event) => { if (currentPage < totalPages) selectPage(event, currentPage + 1); else event.preventDefault(); }} /></PaginationItem>
             </PaginationContent></Pagination>}
           </> : <div className="empty-state">
-            <h2>{people.length === 0 ? "Remember someone you just met." : committedQuery.trim() ? "No one matches this memory yet." : "Your favorites start here."}</h2>
-            <p>{people.length === 0 ? source ? "Your collection is ready for someone new." : "This demo collection is empty. Reset it to bring the fictional people back, or see what is coming next." : committedQuery.trim() ? "Try a shorter word, a name, or a place. Your search is still here to edit." : "Use the star on a badge to keep someone easy to find."}</p>
-            <div className="action-row">{committedQuery.trim() && <AppButton variant="secondary" onClick={clearSearch}>Clear search</AppButton>}{view === "favorites" && <AppButton variant="secondary" onClick={() => updateOptions("all", sort)}>Show all people</AppButton>}{people.length === 0 && <AppLink href={`${basePath}/new`}>Add person</AppLink>}</div>
+            <h2>{people.length === 0 ? "Remember someone you just met." : committedQuery.trim() ? "No one matches this memory yet." : filterCity || filterTag ? "No one matches these filters." : view === "favorites" ? "Your favorites start here." : "No one matches these filters."}</h2>
+            <p>{people.length === 0 ? source ? "Your collection is ready for someone new." : "This demo collection is empty. Reset it to bring the fictional people back, or see what is coming next." : committedQuery.trim() ? "Try a shorter word, a name, or a place. Your search is still here to edit." : filterCity || filterTag ? "Try another city or tag, or clear the filters to see everyone." : view === "favorites" ? "Use the star on a badge to keep someone easy to find." : "There are no people to show with these options."}</p>
+            <div className="action-row">{committedQuery.trim() && <AppButton variant="secondary" onClick={clearSearch}>Clear search</AppButton>}{(filterCity || filterTag) && <AppButton variant="secondary" onClick={() => { setFilterCity(""); setFilterTag(""); setPage(1); }}>Clear filters</AppButton>}{view === "favorites" && <AppButton variant="secondary" onClick={() => updateOptions("all", sort)}>Show all people</AppButton>}{people.length === 0 && <AppLink href={`${basePath}/new`}>Add person</AppLink>}</div>
           </div>}
         </TabPanel>)}
       </Tabs>

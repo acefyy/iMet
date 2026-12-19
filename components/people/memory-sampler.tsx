@@ -2,8 +2,8 @@
 
 import Link from "@/components/shell/navigation-link";
 import { useState } from "react";
-import { RiArrowRightUpLine, RiSearchLine } from "@remixicon/react";
-import { Input } from "@/components/base/input/input";
+import { RiArrowRightUpLine } from "@remixicon/react";
+import { MemorySearch } from "@/components/ui/memory-search";
 import { AppButton } from "@/components/ui/actions";
 import { createDemoPeople } from "@/lib/demo/fixtures";
 import { findPeople, matchExcerpt } from "@/lib/domain/search";
@@ -18,7 +18,7 @@ export function MemorySampler() {
   return <div className="memory-sampler">
     <div className="sampler-tab">A detail you remember</div>
     <div className="sampler-search">
-      <Input label="Try a memory" value={query} onChange={setQuery} placeholder="A name, a place, a conversation…" maxLength={200} leadingIcon={RiSearchLine} className="imet-field" fieldClassName="imet-input-shell" />
+      <MemorySearch label="Try a memory" value={query} onChange={setQuery} />
       <div className="search-examples">{["Shopify", "F-9 Park", "blue backpack"].map((example) => <AppButton key={example} variant="secondary" className="example-label" aria-pressed={query === example} onClick={() => setQuery(example)}>{example}</AppButton>)}</div>
     </div>
     <p className="sampler-count" role="status">{matches.length ? `${matches.length} ${matches.length === 1 ? "person" : "people"} found` : "No match yet. Try a name or a shorter detail."}</p>

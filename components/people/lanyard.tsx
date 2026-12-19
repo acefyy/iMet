@@ -24,7 +24,7 @@ class WebGLBoundary extends Component<{ children: ReactNode; onFailure: () => vo
 /** Keep the complete badge readable when motion or WebGL is unavailable. */
 export function BadgeLanyard({ person, compact = false, className }: BadgeLanyardProps) {
   const descriptionId = useId();
-  const [reducedMotion, setReducedMotion] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [flipped, setFlipped] = useState(false);
@@ -38,15 +38,18 @@ export function BadgeLanyard({ person, compact = false, className }: BadgeLanyar
     return () => { media.removeEventListener("change", update); window.removeEventListener("imet:motion-change", update); };
   }, []);
 
-  const animate = !reducedMotion && !failed;
-  const showFallback = !animate || !ready;
-  useEffect(() => { setReady(false); }, [animate, person]);
+  const animate = reducedMotion === false && !failed;
+  const showFallback = reducedMotion === true || failed;
+  const pending = !showFallback && !ready;
+  useEffect(() => { if (!animate) setReady(false); }, [animate]);
 
   return <section className={cx("imet-lanyard", compact && "imet-lanyard--compact", className)} aria-label={`${person.name}'s badge`}>
-    <div className="imet-lanyard__stage" data-static={!animate} role="button" tabIndex={0} aria-label={`${person.name}'s badge, ${flipped ? "back" : "front"}. Turn badge`} aria-pressed={flipped} aria-describedby={descriptionId}
-      onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setFlipped((value) => !value); } }}
-      onClick={(event) => { if (showFallback || event.detail === 0) setFlipped((value) => !value); }}>
+    <div className="imet-lanyard__stage" data-static={showFallback} aria-busy={pending}>
+      <button type="button" className="imet-lanyard__turn" disabled={pending}
+        aria-label={`Turn ${person.name}'s badge`} aria-pressed={flipped} aria-describedby={descriptionId}
+        onClick={() => setFlipped((value) => !value)} />
       <div className="imet-lanyard__visual" aria-hidden="true">
+        {pending && <span className="imet-lanyard__loading">Loading badge…</span>}
         {showFallback && <div className="imet-lanyard__fallback">
           {flipped ? <div className="imet-lanyard__back" data-color={person.color}>
             <span className="imet-lanyard__back-label">How you know {person.name}</span>
@@ -59,7 +62,7 @@ export function BadgeLanyard({ person, compact = false, className }: BadgeLanyar
         </div>}
         {animate && <WebGLBoundary onFailure={() => { setFailed(true); setReady(false); }}>
           <Suspense fallback={null}>
-            <LanyardScene person={person} compact={compact} flipped={flipped} onFlip={setFlipped} onReady={() => setReady(true)} onFailure={() => { setFailed(true); setReady(false); }} />
+            <LanyardScene key={person.id} person={person} compact={compact} flipped={flipped} onFlip={setFlipped} onReady={() => setReady(true)} onFailure={() => { setFailed(true); setReady(false); }} />
           </Suspense>
         </WebGLBoundary>}
       </div>

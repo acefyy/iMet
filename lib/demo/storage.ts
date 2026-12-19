@@ -1,7 +1,10 @@
 import { badgeColors, type DemoPerson } from "@/lib/demo/person";
+import { sortMemories } from "@/lib/domain/person";
 import { fromLegacyDemoPerson } from "@/lib/demo/person";
 
 export const DEMO_STORAGE_KEY = "imet:demo:v1";
+export const MAX_DEMO_PEOPLE = 100;
+export const MAX_DEMO_MEMORIES_PER_PERSON = 500;
 const SCHEMA_VERSION = 2;
 const personIdPattern = /^(?:[a-z0-9-]{1,100}|[0-9a-f]{8}-[0-9a-f-]{27})$/i;
 
@@ -29,13 +32,13 @@ function isPerson(value: unknown): value is DemoPerson {
     && bounded(person.savedAt, 40) && Number.isFinite(Date.parse(person.savedAt as string))
     && bounded(person.updatedAt, 40) && Number.isFinite(Date.parse(person.updatedAt as string))
     && (person.imageKey === null || bounded(person.imageKey, 500))
-    && Array.isArray(person.memories) && person.memories.length <= 500 && person.memories.every(isMemory);
+    && Array.isArray(person.memories) && person.memories.length <= MAX_DEMO_MEMORIES_PER_PERSON && person.memories.every(isMemory);
 }
 function isCollection(data: unknown): data is { version: number; people: unknown[] } {
   return Boolean(data && typeof data === "object" && "version" in data && "people" in data && Array.isArray(data.people));
 }
 function normalizePerson(person: DemoPerson): DemoPerson {
-  const memories = [...person.memories].sort((a, b) => (b.metOn ?? "").localeCompare(a.metOn ?? "") || b.createdAt.localeCompare(a.createdAt));
+  const memories = sortMemories(person.memories);
   const latest = memories[0];
   return { ...person, memories, memory: latest?.note ?? "", place: latest?.place ?? "", metOn: latest?.metOn ?? null, introducedBy: latest?.introducedBy ?? "" };
 }
@@ -44,7 +47,7 @@ export function readDemo(): DemoPerson[] | null {
   const raw = window.localStorage.getItem(DEMO_STORAGE_KEY);
   if (raw === null) return null;
   const data: unknown = JSON.parse(raw);
-  if (!isCollection(data) || data.people.length > 100) throw new Error("Invalid demo data");
+  if (!isCollection(data) || data.people.length > MAX_DEMO_PEOPLE) throw new Error("Invalid demo data");
   if (data.version === 1) {
     const migrated = data.people.map(fromLegacyDemoPerson);
     if (!migrated.every(isPerson) || new Set(migrated.map((person) => person.id)).size !== migrated.length) throw new Error("Invalid saved demo data");
@@ -55,5 +58,6 @@ export function readDemo(): DemoPerson[] | null {
   return data.people.map((person) => normalizePerson(person as DemoPerson));
 }
 export function writeDemo(people: DemoPerson[]): void {
+  if (people.length > MAX_DEMO_PEOPLE || !people.every(isPerson) || new Set(people.map((person) => person.id)).size !== people.length) throw new Error("Invalid demo data");
   window.localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, people }));
 }

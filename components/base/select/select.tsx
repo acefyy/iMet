@@ -125,7 +125,7 @@ export function Select<T extends object>({
       {...props}
       isOpen={isOpen}
       onOpenChange={(o) => allowOpenChange(o) && setIsOpen(o)}
-      className={cx("group flex flex-col", label ? "gap-1" : undefined, className)}
+      className={cx("imet-select group flex flex-col", label ? "gap-1" : undefined, className)}
     >
       {({ isOpen, isRequired }) => (
         <>
@@ -143,7 +143,7 @@ export function Select<T extends object>({
               size === "sm"
                 ? "gap-1 px-[7px] py-1 text-body-2-medium"
                 : "gap-1.5 px-2.5 py-2 text-body-medium",
-              triggerClassName,
+              "imet-select-trigger", triggerClassName,
             )}
           >
             <AriaSelectValue
@@ -175,7 +175,7 @@ export function Select<T extends object>({
                 : // Listbox rows already space themselves 4px apart, so the
                   // surface sits a touch tighter than the action-menu Dropdown.
                   [MENU_POPOVER_WIDTH, "p-2"],
-              popoverClassName,
+              "imet-select-popover", popoverClassName,
             )}
           >
             <SelectStyleContext.Provider value={{ size, variant }}>

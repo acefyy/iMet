@@ -34,7 +34,7 @@ export function serializePerson(row: PersonRow, memoryRows: MemoryRow[]): Person
     tags: row.tags,
     savedAt: row.savedAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-    imageKey: row.imageKey,
+    imageKey: row.imageKey ? `/api/people/${encodeURIComponent(row.id)}/image` : null,
     memories: memoryRows.map(serializeMemory),
   };
   return summarizePerson(person);

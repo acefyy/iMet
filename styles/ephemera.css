@@ -8,7 +8,7 @@
   min-height: 44px;
   padding: 10px 16px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--control-radius);
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 600;
@@ -26,14 +26,13 @@
 .ephemera-button--ink {
   background: var(--imet-butter);
   color: var(--imet-dark-ink);
-  border-color: var(--imet-action-edge);
-  box-shadow: 0 4px 0 var(--imet-action-edge), var(--elevation-paper);
+  box-shadow: var(--elevation-action);
 }
 .ephemera-button--ink:hover { background: color-mix(in srgb, var(--imet-butter) 88%, var(--imet-surface)); }
 .ephemera-button--paper {
   background: var(--imet-surface);
   color: var(--imet-ink);
-  border-color: var(--imet-control-line);
+  border-color: var(--imet-line);
   box-shadow: var(--elevation-control);
 }
 .ephemera-button--paper:hover { background: var(--imet-surface-muted); }
@@ -46,20 +45,20 @@
   box-shadow: var(--elevation-control);
 }
 .ephemera-button--danger:hover { background: color-mix(in srgb, var(--imet-danger) 9%, var(--imet-surface)); }
-.ephemera-button:active:not(:disabled):not([aria-disabled=true]) { transform: translateY(2px); box-shadow: 0 2px 0 var(--imet-control-edge); }
+.ephemera-button:active:not(:disabled):not([aria-disabled=true]) { transform: translateY(1px); box-shadow: none; }
 .ephemera-button--ghost:active:not(:disabled):not([aria-disabled=true]) { box-shadow: none; }
 .ephemera-button:focus-visible, .ephemera-button[data-focus-visible] { outline: 2px solid var(--imet-focus); outline-offset: 3px; }
 .ephemera-button:disabled, .ephemera-button[aria-disabled=true] { opacity: .55; cursor: not-allowed; box-shadow: none; }
 .imet-icon-button { width: 44px; min-width: 44px; height: 44px; padding: 0; }
-.header-nav .imet-icon-button { background: var(--imet-surface); border: 1px solid var(--imet-control-line); box-shadow: var(--elevation-control); }
-.header-nav .imet-icon-button:hover { background: var(--imet-surface-muted); }
+
 .demo-announcement-actions .imet-button { color: inherit; }
 .demo-announcement-actions .imet-button:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 .demo-announcement-actions .imet-button:focus-visible { outline-color: var(--imet-dark-ink); }
-.search-examples .imet-button { min-height: 44px; padding-inline: 12px; font-size: 13px; font-weight: 550; border-radius: 3px 8px 8px 3px; box-shadow: var(--elevation-paper); }
-.search-examples .imet-button[aria-pressed=true] { background: var(--imet-surface-muted); border-color: var(--imet-control-line); }
-.prose-page > .imet-button { justify-self: start; margin-top: 16px; }
-.mobile-add .imet-button { width: 100%; }
+.search-examples .imet-button { padding-inline: 12px; }
+.search-examples .imet-button[aria-pressed=true], .detail-navigation .favorite-button[aria-pressed=true] { background: var(--imet-butter); color: var(--imet-dark-ink); box-shadow: var(--elevation-action); border-color: transparent; }
+.person-card .favorite-button { color: var(--imet-dark-ink); background: var(--imet-inset); border-color: transparent; }
+.person-card .favorite-button:hover { background: var(--imet-footer-ink); }
+.person-card .favorite-button[aria-pressed=true] { color: var(--badge-face); background: var(--imet-dark-ink); }
 
 /* Sticky memories keep iMet's yellow paper and readable ink in both appearances. */
 .imet-sticky-note {
@@ -188,7 +187,7 @@
 @media (prefers-reduced-motion: reduce) {
   .ephemera-button, .imet-checkbox::before, .imet-checkbox__pen path, .imet-pagination__link { transition: none; }
   .imet-sticky-note { transform: none; }
-  .ephemera-button:active { transform: none; }
+  .ephemera-button:active:not(:disabled):not([aria-disabled=true]) { transform: none; }
 }
 @media (forced-colors: active) {
   .ephemera-button, .imet-sticky-note, .imet-checkbox::before, .imet-pagination__link--active { border: 1px solid CanvasText; }
@@ -196,3 +195,29 @@
   .imet-pagination__marker { color: Highlight; }
   .ephemera-button--ink { background: ButtonFace; color: ButtonText; }
 }
+
+/* Ephemera desk calendar */
+.imet-date-field { min-width: 0; }
+.imet-date-shell, .imet-date-trigger { display: flex; align-items: center; min-width: 0; }
+.imet-date-trigger { flex: 1; padding: 0 12px; gap: 10px; min-height: 46px; text-align: start; cursor: pointer; font-size: 16px; }
+.imet-date-trigger svg { color: var(--imet-muted); flex-shrink: 0; }
+.imet-date-trigger:focus { outline: none; }
+.imet-date-popover { z-index: 100; width: min(332px, 100vw - 24px); max-height: var(--radix-popover-content-available-height); overflow-y: auto; overscroll-behavior: contain; background: var(--imet-surface); color: var(--imet-ink); border-radius: var(--sheet-radius); box-shadow: var(--elevation-lifted); }
+.imet-calendar { padding: 0 12px 12px; }
+.imet-calendar__binding { height: 18px; margin-inline: -12px; display: flex; justify-content: space-around; background: var(--imet-butter); }
+.imet-calendar__binding span { height: 21px; width: 8px; border-radius: 6px; margin-top: 3px; background: var(--imet-dark-ink); box-shadow: 0 2px 3px #19191933; }
+.imet-calendar__heading { display: flex; align-items: center; justify-content: space-between; margin-block: 14px 8px; }
+.imet-calendar__month { display: grid; text-align: center; }
+.imet-calendar__month strong { font: 600 22px/1.12 var(--font-display); }
+.imet-calendar__month span { font-size: 13px; letter-spacing: .14em; color: var(--imet-muted); }
+.imet-calendar__weekdays, .imet-calendar__week { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); text-align: center; }
+.imet-calendar__weekdays { font-size: 13px; color: var(--imet-muted); padding-bottom: 6px; border-bottom: 1px solid var(--imet-line); }
+.imet-calendar__day, .imet-calendar__nav { position: relative; display: grid; place-items: center; width: 100%; min-height: 44px; border-radius: var(--control-radius); font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; outline-offset: -3px; }
+.imet-calendar__nav { width: 44px; }
+.imet-calendar button:enabled:hover { background: var(--imet-surface-muted); }
+.imet-calendar button:disabled { text-decoration: line-through; cursor: not-allowed; }
+.imet-calendar__day.is-outside { color: var(--imet-muted); }
+.imet-calendar__day.is-sunday { color: var(--imet-danger); }
+.imet-calendar__day.is-today { text-decoration: underline 2px var(--imet-focus); text-underline-offset: 4px; }
+.imet-calendar__day.is-selected { font-weight: 650; }
+.imet-calendar__circle { position: absolute; width: 100%; max-width: 44px; color: var(--imet-focus); pointer-events: none; }

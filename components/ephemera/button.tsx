@@ -8,6 +8,10 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   ref?: Ref<HTMLButtonElement>;
 }
 
+export function buttonClasses(variant: NonNullable<ButtonProps["variant"]>, size: NonNullable<ButtonProps["size"]>, className?: string) {
+  return cx("ephemera-button", `ephemera-button--${variant}`, `ephemera-button--${size}`, className);
+}
+
 export function Button({ variant = "ink", size = "md", className, type = "button", ...props }: ButtonProps) {
-  return <button type={type} className={cx("ephemera-button", `ephemera-button--${variant}`, `ephemera-button--${size}`, className)} {...props} />;
+  return <button type={type} className={buttonClasses(variant, size, className)} {...props} />;
 }

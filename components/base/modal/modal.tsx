@@ -21,7 +21,7 @@ import {
 } from "react-aria-components";
 import type { DialogRenderProps, DialogTriggerProps, ModalOverlayProps } from "react-aria-components";
 import { RiErrorWarningLine } from "@remixicon/react";
-import { Button } from "@/components/base/buttons/button";
+import { AppButton as Button } from "@/components/ui/actions";
 import { CloseButton } from "@/components/base/buttons/close-button";
 import { SpinnerGlyph } from "@/components/base/spinner/spinner";
 import { useDirection } from "@/components/foundations/direction/direction";

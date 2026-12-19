@@ -23,6 +23,7 @@ export function PaginationItem(props: React.LiHTMLAttributes<HTMLLIElement>) {
 export function PaginationLink({ isActive, className = "", children, ...props }: PaginationLinkProps) {
   return (
     <a
+      role={props.href ? undefined : "link"}
       aria-current={isActive ? "page" : undefined}
       className={cx("imet-pagination__link", isActive && "imet-pagination__link--active", className)}
       {...props}

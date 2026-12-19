@@ -19,16 +19,15 @@ export function AccountCollection() {
   useEffect(() => { void load(); }, [load]);
   const search = useCallback(async (options: { query: string; view: CollectionView; sort: SortOrder; city: string; tag: string }) => {
     const result = await request<{ people: PersonSummary[] }>("/api/people/search", { method: "POST", body: JSON.stringify(options) });
-    setPeople(result.people);
     return result.people;
   }, []);
   const toggleFavorite = useCallback(async (id: string) => {
     const current = people.find((person) => person.id === id);
     if (!current) return;
-    const previous = people;
-    setPeople((items) => items.map((person) => person.id === id ? { ...person, favorite: !person.favorite } : person));
-    try { await request(`/api/people/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ favorite: !current.favorite }) }); }
-    catch { setPeople(previous); setError("That favorite was not saved. Check your connection and try again."); }
+    const favorite = !current.favorite;
+    setPeople((items) => items.map((person) => person.id === id ? { ...person, favorite } : person));
+    try { await request(`/api/people/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ favorite }) }); }
+    catch { setPeople((items) => items.map((person) => person.id === id ? { ...person, favorite: current.favorite } : person)); setError("That favorite was not saved. Check your connection and try again."); }
   }, [people]);
   if (error?.includes("not configured")) return <section className="empty-state"><p className="paper-label">Private collection</p><h1 className="page-heading">Accounts are not configured here yet.</h1><p>{error}</p><AppLink href="/demo/people">Open the demo</AppLink></section>;
   if (error?.includes("Log in")) return <section className="account-gate"><p className="paper-label">Your private collection</p><p className="muted">{error}</p><AccountForm mode="login" /></section>;

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PCM_BYTES_PER_SECOND, encodePcm, PCM_SAMPLE_RATE } from "@/lib/domain/voice";
 import { HttpError } from "@/lib/server/http";
 import { privateKey } from "@/lib/server/rate-limit";
 import { formatRecordingTime, MAX_RECORDING_SECONDS } from "@/components/people/voice-capture";
 
 const mocks = vi.hoisted(() => ({
   requireSession: vi.fn(async (_request: Request) => ({ user: { id: "account-1" } })),
-  consumeLimits: vi.fn(async (_limits: Array<{ key: string; max: number; amount: number }>) => {}),
+  consumeLimits: vi.fn(async (_limits: Array<{ key: string; max: number; amount?: number }>) => {}),
   providerFetch: vi.fn<typeof fetch>(),
 }));
 
@@ -15,12 +16,12 @@ vi.mock("@/lib/server/rate-limit", async (importOriginal) => {
   return { ...actual, consumeLimits: mocks.consumeLimits };
 });
 
-const { MAX_AUDIO_BYTES, MAX_REQUEST_BYTES, POST } = await import("@/app/api/voice/transcribe/route");
+const { MAX_AUDIO_BYTES, MAX_PROVIDER_RESPONSE_BYTES, MAX_REQUEST_BYTES, GET, POST } = await import("@/app/api/voice/transcribe/route");
 const providerUrl = "https://api.elevenlabs.io/v1/speech-to-text";
 const requestUrl = "http://imet.test/api/voice/transcribe";
 const secret = "voice-transcription-test-secret-long-enough-for-account-config";
 
-function recordingRequest(audio = new Blob(["mock audio"], { type: "audio/webm" })) {
+function recordingRequest(audio = new Blob([new Uint8Array(PCM_BYTES_PER_SECOND * 18 + 2)], { type: "application/octet-stream" })) {
   const form = new FormData();
   form.set("audio", audio, "recording.webm");
   return new Request(requestUrl, {
@@ -50,15 +51,27 @@ describe("voice transcription route", () => {
     vi.unstubAllEnvs();
   });
 
+  it("reports transcription capability only to a signed-in account", async () => {
+    const response = await GET(new Request(requestUrl));
+    const result = await response.json() as { available: boolean };
+
+    expect(response.status).toBe(200);
+    expect(result.available).toBe(true);
+
+    mocks.requireSession.mockRejectedValueOnce(new HttpError(401, "Log in to use voice transcription."));
+    const signedOut = await GET(new Request(requestUrl));
+    expect(signedOut.status).toBe(401);
+  });
+
   it("sends the validated recording and configured model to ElevenLabs", async () => {
     const response = await POST(recordingRequest());
     const result = await response.json() as { transcript: string };
     const [url, init] = mocks.providerFetch.mock.calls[0] ?? [];
     const providerForm = init?.body as FormData;
     const audio = providerForm.get("file");
-    const expectedLimits = [
-      { key: privateKey("voice-transcription:global"), max: 600, amount: MAX_RECORDING_SECONDS },
-      { key: privateKey("voice-transcription:account:account-1"), max: 300, amount: MAX_RECORDING_SECONDS },
+    const durationLimits = [
+      { key: privateKey("voice-transcription:global"), max: 600, amount: 19 },
+      { key: privateKey("voice-transcription:account:account-1"), max: 300, amount: 19 },
     ];
 
     expect(response.status).toBe(200);
@@ -69,8 +82,14 @@ describe("voice transcription route", () => {
     expect(new Headers(init?.headers).has("content-type")).toBe(false);
     expect(providerForm.get("model_id")).toBe("scribe_v2");
     expect(audio).toBeInstanceOf(File);
-    expect((audio as File).name).toBe("recording.webm");
-    expect(mocks.consumeLimits).toHaveBeenCalledWith(expectedLimits);
+    if (!(audio instanceof File)) throw new Error("No provider file");
+    expect(audio.name).toBe("recording.wav");
+    const wav = Buffer.from(await audio.arrayBuffer());
+    expect(wav.toString("ascii", 0, 4)).toBe("RIFF");
+    expect(wav.readUInt32LE(24)).toBe(PCM_SAMPLE_RATE);
+    expect(wav.readUInt32LE(40)).toBe(PCM_BYTES_PER_SECOND * 18 + 2);
+    expect(mocks.consumeLimits).toHaveBeenCalledExactlyOnceWith(durationLimits);
+    expect(mocks.consumeLimits).toHaveBeenCalledBefore(mocks.providerFetch);
   });
 
   it("requires a signed-in account before accepting audio", async () => {
@@ -136,6 +155,32 @@ describe("voice transcription route", () => {
     expect(response.status).toBe(502);
     expect(result.error).toContain("transcription service");
     expect(result.error).not.toContain("private provider details");
+  });
+
+  it("bounds ElevenLabs response bytes before attempting JSON parsing", async () => {
+    mocks.providerFetch.mockResolvedValueOnce(new Response(new Uint8Array(MAX_PROVIDER_RESPONSE_BYTES + 1), { status: 200 }));
+
+    const response = await POST(recordingRequest());
+
+    expect(response.status).toBe(502);
+    expect(mocks.consumeLimits).toHaveBeenCalledTimes(1);
+    expect(mocks.providerFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects incomplete samples and compressed uploads before spending credits", async () => {
+    for (const audio of [new Blob(["x"], { type: "application/octet-stream" }), new Blob(["test"], { type: "audio/webm" })]) {
+      expect((await POST(recordingRequest(audio))).status).toBe(415);
+    }
+    expect(mocks.consumeLimits).not.toHaveBeenCalled();
+    expect(mocks.providerFetch).not.toHaveBeenCalled();
+  });
+
+  it("downmixes to mono and bounds the recording to one minute", () => {
+    const length = PCM_SAMPLE_RATE * 61;
+    const bytes = encodePcm({ length, sampleRate: PCM_SAMPLE_RATE, numberOfChannels: 2,
+      getChannelData: (i) => new Float32Array(length).fill(i === 0 ? -1 : 0) });
+    expect(bytes.byteLength).toBe(MAX_AUDIO_BYTES);
+    expect(new DataView(bytes).getInt16(0, true)).toBe(-16384);
   });
 
   it("formats the elapsed recording time within the one-minute limit", () => {

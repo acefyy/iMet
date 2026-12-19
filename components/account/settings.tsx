@@ -149,15 +149,15 @@ export function AccountSettings() {
     {message && <p className="form-success" role="status">{message}</p>}
     <section className="form-sheet settings-section" aria-labelledby="appearance-title"><h2 id="appearance-title">Appearance</h2>
       <form onSubmit={saveSettings} className="form-stack">
-        <Select label="Theme" selectedKey={settings.appearance} onSelectionChange={(key) => { if (key === "system" || key === "light" || key === "dark") setSettings((current) => ({ ...current, appearance: key })); }} className="imet-select" popoverClassName="imet-select-popover"><SelectItem id="system">System</SelectItem><SelectItem id="light">Light</SelectItem><SelectItem id="dark">Dark</SelectItem></Select>
+        <Select label="Theme" selectedKey={settings.appearance} onSelectionChange={(key) => { if (key === "system" || key === "light" || key === "dark") setSettings((current) => ({ ...current, appearance: key })); }}><SelectItem id="system">System</SelectItem><SelectItem id="light">Light</SelectItem><SelectItem id="dark">Dark</SelectItem></Select>
         <label className="settings-toggle"><Checkbox checked={settings.pauseMotion} onCheckedChange={(checked) => setSettings((current) => ({ ...current, pauseMotion: checked === true }))} aria-label="Pause decorative motion" /><span><strong>Pause decorative motion</strong><small>Keep badges and page transitions still. Your device’s reduced-motion setting is always respected.</small></span></label>
         <AppButton type="submit" disabled={busy === "settings"}>{busy === "settings" ? "Saving…" : "Save appearance"}</AppButton>
       </form>
     </section>
     <section className="form-sheet settings-section" aria-labelledby="password-title"><h2 id="password-title">Password</h2>
       <form onSubmit={(event) => { void changePassword(event); }} className="form-stack">
-        <Input name="currentPassword" label="Current password" type="password" isRequired autoComplete="current-password" maxLength={128} className="imet-field" fieldClassName="imet-input-shell" />
-        <Input name="newPassword" label="New password" type="password" isRequired minLength={15} maxLength={128} autoComplete="new-password" hint="At least 15 characters. Spaces and Unicode are welcome." className="imet-field" fieldClassName="imet-input-shell" />
+        <Input name="currentPassword" label="Current password" type="password" isRequired autoComplete="current-password" maxLength={128} />
+        <Input name="newPassword" label="New password" type="password" isRequired minLength={15} maxLength={128} autoComplete="new-password" hint="At least 15 characters. Spaces and Unicode are welcome." />
         <AppButton type="submit" disabled={busy === "password"}>{busy === "password" ? "Changing…" : "Change password"}</AppButton>
       </form>
     </section>
@@ -169,7 +169,7 @@ export function AccountSettings() {
     </section>
     <section className="form-sheet settings-section" aria-labelledby="data-title"><h2 id="data-title">Your data</h2><p>Your export includes people and memories. It stays on your device after download.</p><div className="action-row"><AppButton variant="secondary" leadingIcon={RiDownloadLine} disabled={busy === "export"} onClick={() => { void exportCollection(); }}>{busy === "export" ? "Preparing…" : "Download collection"}</AppButton><AppButton variant="ghost" leadingIcon={RiLogoutBoxRLine} disabled={busy === "logout"} onClick={() => { void signOut(); }}>{busy === "logout" ? "Signing out…" : "Log out"}</AppButton></div></section>
     <section className="form-sheet settings-section delete-account-section" aria-labelledby="delete-account-title"><h2 id="delete-account-title">Delete account</h2><p>This permanently removes your account, people, memories, and sessions. This cannot be undone.</p>
-      {!deleting ? <AppButton variant="danger" leadingIcon={RiDeleteBinLine} onClick={() => setDeleting(true)}>Delete account…</AppButton> : <form onSubmit={(event) => { void deleteAccount(event); }} className="form-stack"><p>Enter your password to confirm. Your account will be removed as soon as the request succeeds.</p><Input name="deletePassword" label="Password" type="password" isRequired autoComplete="current-password" maxLength={128} className="imet-field" fieldClassName="imet-input-shell" /><div className="action-row"><AppButton type="button" variant="secondary" onClick={() => setDeleting(false)}>Keep account</AppButton><AppButton type="submit" variant="danger" disabled={busy === "delete"}>{busy === "delete" ? "Deleting…" : "Permanently delete account"}</AppButton></div></form>}
+      {!deleting ? <AppButton variant="danger" leadingIcon={RiDeleteBinLine} onClick={() => setDeleting(true)}>Delete account…</AppButton> : <form onSubmit={(event) => { void deleteAccount(event); }} className="form-stack"><p>Enter your password to confirm. Your account will be removed as soon as the request succeeds.</p><Input name="deletePassword" label="Password" type="password" isRequired autoComplete="current-password" maxLength={128} /><div className="action-row"><AppButton type="button" variant="secondary" onClick={() => setDeleting(false)}>Keep account</AppButton><AppButton type="submit" variant="danger" disabled={busy === "delete"}>{busy === "delete" ? "Deleting…" : "Permanently delete account"}</AppButton></div></form>}
     </section>
   </div>;
 }

@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { createDemoPeople } from "@/lib/demo/fixtures";
-import { DEMO_STORAGE_KEY, readDemo, writeDemo } from "@/lib/demo/storage";
+import { DEMO_STORAGE_KEY, MAX_DEMO_MEMORIES_PER_PERSON, MAX_DEMO_PEOPLE, readDemo, writeDemo } from "@/lib/demo/storage";
+import { sortMemories, summarizePerson } from "@/lib/domain/person";
 import type { CollectionView, DemoPerson, Memory, SortOrder } from "@/lib/demo/person";
 import type { MemoryInput, PersonInput } from "@/lib/domain/validation";
 
@@ -26,6 +27,8 @@ interface DemoContextValue {
   updatePerson: (id: string, input: PersonInput) => boolean;
   deletePerson: (id: string) => boolean;
   addMemory: (id: string, input: MemoryInput) => boolean;
+  updateMemory: (personId: string, memoryId: string, input: MemoryInput) => boolean;
+  deleteMemory: (personId: string, memoryId: string) => boolean;
   reset: () => boolean;
   retry: () => void;
   useTemporary: () => void;
@@ -88,11 +91,15 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     catch { setError("Your saved demo changed and could not be read. Retry before changing a favorite."); return false; }
   }, [latest, persist]);
   const addPerson = useCallback((input: PersonInput) => {
-    const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `person-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    const now = new Date().toISOString();
-    const person: DemoPerson = { id, name: input.name, role: input.role, organization: input.organization, city: input.city, phone: input.phone, color: input.color, favorite: false, tags: input.tags, savedAt: now, updatedAt: now, imageKey: null, memories: input.memory || input.place || input.metOn || input.introducedBy ? [{ id: `${id}-memory-${Date.now()}`, note: input.memory, place: input.place, metOn: input.metOn, introducedBy: input.introducedBy, introducedById: input.introducedById, createdAt: now }] : [], memory: input.memory, place: input.place, metOn: input.metOn, introducedBy: input.introducedBy };
-    try { return persist([...latest(), person]) ? id : null; }
-    catch { setError("The demo could not read your saved people. Retry before adding someone."); return null; }
+    try {
+      const current = latest();
+      if (current.length >= MAX_DEMO_PEOPLE) { setError("The demo collection has reached its 100 person limit. Delete someone before adding another person."); return null; }
+      const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `person-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const now = new Date().toISOString();
+      const memories: Memory[] = input.memory || input.place || input.metOn || input.introducedBy ? [{ id: memoryId(id), note: input.memory, place: input.place, metOn: input.metOn, introducedBy: input.introducedBy, introducedById: input.introducedById, createdAt: now }] : [];
+      const person = summarizePerson({ id, name: input.name, role: input.role, organization: input.organization, city: input.city, phone: input.phone, color: input.color, favorite: false, tags: input.tags, savedAt: now, updatedAt: now, imageKey: null, memories });
+      return persist([...current, person]) ? id : null;
+    } catch { setError("The demo could not read your saved people. Retry before adding someone."); return null; }
   }, [latest, persist]);
   const updatePerson = useCallback((id: string, input: PersonInput) => {
     try {
@@ -107,7 +114,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       } else if (!recent && (input.memory || input.place || input.metOn || input.introducedBy)) {
         memories.push({ id: memoryId(id), note: input.memory, place: input.place, metOn: input.metOn, introducedBy: input.introducedBy, introducedById: input.introducedById, createdAt: now });
       }
-      const updated = { ...existing, name: input.name, role: input.role, organization: input.organization, city: input.city, phone: input.phone, color: input.color, tags: input.tags, memories, updatedAt: now, memory: memories[0]?.note ?? "", place: memories[0]?.place ?? "", metOn: memories[0]?.metOn ?? null, introducedBy: memories[0]?.introducedBy ?? "" };
+      const updated = summarizePerson({ ...existing, name: input.name, role: input.role, organization: input.organization, city: input.city, phone: input.phone, color: input.color, tags: input.tags, memories: sortMemories(memories), updatedAt: now });
       return persist(current.map((person) => person.id === id ? updated : person));
     } catch { setError("The demo could not read your saved people. Retry before editing."); return false; }
   }, [latest, persist]);
@@ -118,10 +125,34 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const addMemory = useCallback((id: string, input: MemoryInput) => {
     try {
       const current = latest();
-      if (!current.some((person) => person.id === id)) { setError("That person is no longer in this collection. Reload and try again."); return false; }
+      const existing = current.find((person) => person.id === id);
+      if (!existing) { setError("That person is no longer in this collection. Reload and try again."); return false; }
+      if (existing.memories.length >= MAX_DEMO_MEMORIES_PER_PERSON) { setError("This person has reached the 500 memory limit. Edit an existing memory before adding another."); return false; }
       const now = new Date().toISOString();
       const memory: Memory = { id: memoryId(id), note: input.note, place: input.place, metOn: input.metOn, introducedBy: input.introducedBy, introducedById: input.introducedById, createdAt: now };
-      return persist(current.map((person) => person.id === id ? { ...person, memories: [memory, ...person.memories], memory: memory.note, place: memory.place, metOn: memory.metOn, introducedBy: memory.introducedBy, updatedAt: now } : person));
+      return persist(current.map((person) => person.id === id ? summarizePerson({ ...person, memories: sortMemories([memory, ...person.memories]), updatedAt: now }) : person));
+    } catch { setError("The demo could not read your saved people. Nothing was changed."); return false; }
+  }, [latest, persist]);
+  const updateMemory = useCallback((personId: string, targetMemoryId: string, input: MemoryInput) => {
+    try {
+      const current = latest();
+      const existing = current.find((person) => person.id === personId);
+      if (!existing || !existing.memories.some((item) => item.id === targetMemoryId)) { setError("That memory is no longer in this collection. Reload and try again."); return false; }
+      const now = new Date().toISOString();
+      const memories = existing.memories.map((item) => item.id === targetMemoryId
+        ? { ...item, note: input.note, place: input.place, metOn: input.metOn, introducedBy: input.introducedBy, introducedById: input.introducedById }
+        : item);
+      return persist(current.map((person) => person.id === personId ? summarizePerson({ ...person, memories: sortMemories(memories), updatedAt: now }) : person));
+    } catch { setError("The demo could not read your saved people. Nothing was changed."); return false; }
+  }, [latest, persist]);
+  const deleteMemory = useCallback((personId: string, targetMemoryId: string) => {
+    try {
+      const current = latest();
+      const existing = current.find((person) => person.id === personId);
+      if (!existing || !existing.memories.some((item) => item.id === targetMemoryId)) { setError("That memory is no longer in this collection. Reload and try again."); return false; }
+      const now = new Date().toISOString();
+      const memories = existing.memories.filter((item) => item.id !== targetMemoryId);
+      return persist(current.map((person) => person.id === personId ? summarizePerson({ ...person, memories: sortMemories(memories), updatedAt: now }) : person));
     } catch { setError("The demo could not read your saved people. Nothing was changed."); return false; }
   }, [latest, persist]);
   function reset() {
@@ -130,7 +161,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     return true;
   }
   function useTemporary() { if (status !== "ready") setPeople(createDemoPeople()); setTemporary(true); setStatus("ready"); setError(null); }
-  const value: DemoContextValue = { people, status, error, temporary, query, setQuery, committedQuery, setCommittedQuery, view, setView, sort, setSort, page, setPage, toggleFavorite, addPerson, updatePerson, deletePerson, addMemory, reset, retry: load, useTemporary };
+  const value: DemoContextValue = { people, status, error, temporary, query, setQuery, committedQuery, setCommittedQuery, view, setView, sort, setSort, page, setPage, toggleFavorite, addPerson, updatePerson, deletePerson, addMemory, updateMemory, deleteMemory, reset, retry: load, useTemporary };
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }
 export function useDemo(): DemoContextValue {

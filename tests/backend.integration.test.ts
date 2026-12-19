@@ -2,12 +2,27 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
+import sharp from "sharp";
 import { consumeLimits } from "@/lib/server/rate-limit";
 import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "@/lib/server/db/schema";
 
-const mockDatabaseState = vi.hoisted(() => ({ database: undefined as unknown }));
+const mockDatabaseState = vi.hoisted(() => ({ database: undefined as unknown, failDelete: false, objects: new Map<string, Uint8Array>() }));
 vi.mock("@/lib/server/db", () => ({ getDb: () => mockDatabaseState.database }));
+vi.mock("@/lib/server/image-storage", () => ({
+  createImageKey: () => `private/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/${globalThis.crypto.randomUUID()}.webp`,
+  putPrivateImage: async (key: string, bytes: Uint8Array) => { mockDatabaseState.objects.set(key, bytes.slice()); },
+  getPrivateImage: async (key: string) => {
+    const bytes = mockDatabaseState.objects.get(key);
+    if (!bytes) throw new Error("not found");
+    return { ContentLength: bytes.byteLength, Body: { transformToWebStream: () => new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(bytes); controller.close(); } }) } };
+  },
+  deletePrivateImage: async (key: string) => {
+    if (mockDatabaseState.failDelete) throw new Error("Storage temporarily unavailable.");
+    mockDatabaseState.objects.delete(key);
+  },
+  isManagedImageKey: (key: string) => /^private\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/i.test(key),
+}));
 
 const baseURL = "http://imet.test";
 const defaultPassword = "a-long-password-for-integration-tests";
@@ -17,11 +32,16 @@ let closeDatabase: (() => Promise<void>) | undefined;
 const accountRoute = await import("@/app/api/account/[action]/route");
 const peopleRoute = await import("@/app/api/people/route");
 const personRoute = await import("@/app/api/people/[id]/route");
+const memoriesRoute = await import("@/app/api/people/[id]/memories/route");
+const memoryRoute = await import("@/app/api/people/[id]/memories/[memoryId]/route");
 const authRoute = await import("@/app/api/auth/[...all]/route");
 const searchRoute = await import("@/app/api/people/search/route");
+const imageRoute = await import("@/app/api/people/[id]/image/route");
+const imageCleanupRoute = await import("@/app/api/cron/image-cleanup/route");
 
 type Action = { params: Promise<{ action: string }> };
 type PersonContext = { params: Promise<{ id: string }> };
+type MemoryContext = { params: Promise<{ id: string; memoryId: string }> };
 
 function headers(extra: Record<string, string> = {}) {
   return new Headers({ origin: baseURL, "content-type": "application/json", ...extra });
@@ -63,6 +83,7 @@ describe("server API integration with isolated PostgreSQL", () => {
     process.env.DATABASE_URL = "postgresql://imet:test@localhost/imet";
     process.env.BETTER_AUTH_SECRET = "integration-test-secret-that-is-long-enough-for-better-auth";
     process.env.BETTER_AUTH_URL = baseURL;
+    process.env.CRON_SECRET = "dedicated-image-cleanup-secret";
     mockDatabaseState.database = drizzle(database, { schema });
     closeDatabase = () => database.close();
     const migration = await readFile(new URL("../drizzle/0000_initial.sql", import.meta.url), "utf8");
@@ -146,6 +167,55 @@ describe("server API integration with isolated PostgreSQL", () => {
     expect(rejected.status).toBe(400);
     expect(deleted.status).toBe(200);
     expect(childAfterDelete.memories[0]).toMatchObject({ introducedBy: "Introducer", introducedById: null });
+  });
+
+  it("edits and deletes individual memories within an owner's person timeline", async () => {
+    const owner = await registerAccount("memedit");
+    const outsider = await registerAccount("memother");
+    const saved = await savePerson(owner.cookie, { name: "Timeline Person", memory: "First meeting", place: "Bookshop", metOn: "2026-01-10" });
+    const person = (await saved.json() as { person: { id: string; memories: Array<{ id: string; note: string }> } }).person;
+    const secondResponse = await memoriesRoute.POST(new Request(`${baseURL}/api/people/${person.id}/memories`, {
+      method: "POST",
+      headers: headers({ cookie: owner.cookie }),
+      body: JSON.stringify({ note: "Second meeting", place: "Tea house", metOn: "2026-02-14", introducedBy: "Nadia", introducedById: null }),
+    }), { params: Promise.resolve({ id: person.id }) } satisfies PersonContext);
+    expect(secondResponse.status).toBe(200);
+    const secondMemory = (await secondResponse.json() as { memory: { id: string } }).memory;
+    const olderMemoryId = person.memories[0]!.id;
+
+    const outsiderEdit = await memoryRoute.PATCH(new Request(`${baseURL}/api/people/${person.id}/memories/${olderMemoryId}`, {
+      method: "PATCH",
+      headers: headers({ cookie: outsider.cookie }),
+      body: JSON.stringify({ note: "Hijacked", place: "", metOn: null, introducedBy: "", introducedById: null }),
+    }), { params: Promise.resolve({ id: person.id, memoryId: olderMemoryId }) } satisfies MemoryContext);
+    expect(outsiderEdit.status).toBe(404);
+
+    const edited = await memoryRoute.PATCH(new Request(`${baseURL}/api/people/${person.id}/memories/${olderMemoryId}`, {
+      method: "PATCH",
+      headers: headers({ cookie: owner.cookie }),
+      body: JSON.stringify({ note: "First meeting updated", place: "Corner bookshop", metOn: "2026-01-12", introducedBy: "Tariq", introducedById: null }),
+    }), { params: Promise.resolve({ id: person.id, memoryId: olderMemoryId }) } satisfies MemoryContext);
+    expect(edited.status).toBe(200);
+    const editedData = await edited.json() as { memory: { note: string; place: string; metOn: string; introducedBy: string } };
+    expect(editedData.memory).toMatchObject({ note: "First meeting updated", place: "Corner bookshop", metOn: "2026-01-12", introducedBy: "Tariq" });
+
+    const outsiderDelete = await memoryRoute.DELETE(new Request(`${baseURL}/api/people/${person.id}/memories/${secondMemory.id}`, {
+      method: "DELETE",
+      headers: headers({ cookie: outsider.cookie }),
+    }), { params: Promise.resolve({ id: person.id, memoryId: secondMemory.id }) } satisfies MemoryContext);
+    expect(outsiderDelete.status).toBe(404);
+
+    const removed = await memoryRoute.DELETE(new Request(`${baseURL}/api/people/${person.id}/memories/${secondMemory.id}`, {
+      method: "DELETE",
+      headers: headers({ cookie: owner.cookie }),
+    }), { params: Promise.resolve({ id: person.id, memoryId: secondMemory.id }) } satisfies MemoryContext);
+    expect(removed.status).toBe(200);
+
+    const reloaded = await personRoute.GET(new Request(`${baseURL}/api/people/${person.id}`, { headers: headers({ cookie: owner.cookie }) }), { params: Promise.resolve({ id: person.id }) } satisfies PersonContext);
+    const after = (await reloaded.json() as { person: { memory: string; memories: Array<{ id: string; note: string }> } }).person;
+    expect(after.memories).toHaveLength(1);
+    expect(after.memories[0]).toMatchObject({ id: olderMemoryId, note: "First meeting updated" });
+    expect(after.memory).toBe("First meeting updated");
   });
 
   it("consumes recovery codes once and revokes every prior session", async () => {
@@ -250,6 +320,69 @@ describe("server API integration with isolated PostgreSQL", () => {
     expect((ownerMemories.rows[0] as { count: number }).count).toBe(0);
     expect(imageQueue.rows).toHaveLength(1);
     expect(otherCollection.status).toBe(200);
+  });
+
+  it("stores private normalized images, enforces owner access, and drains queued deletes", async () => {
+    const owner = await registerAccount("imageowner");
+    const other = await registerAccount("imageother");
+    const save = await savePerson(owner.cookie, { name: "Image person" });
+    const person = (await save.json() as { person: { id: string; imageKey: string | null } }).person;
+    const source = await sharp({ create: { width: 36, height: 24, channels: 3, background: "#8a5c32" } }).png().toBuffer();
+    mockDatabaseState.objects.clear();
+    const context = { params: Promise.resolve({ id: person.id }) };
+    const endpoint = baseURL + "/api/people/" + person.id + "/image";
+    const put = (cookie: string) => imageRoute.POST(new Request(endpoint, {
+      method: "POST", headers: headers({ cookie, "content-type": "image/png" }), body: source,
+    }), context);
+    expect((await put(other.cookie)).status).toBe(404);
+    expect(mockDatabaseState.objects.size).toBe(0);
+    const upload = await imageRoute.POST(new Request(`${baseURL}/api/people/${person.id}/image`, {
+      method: "POST", headers: headers({ cookie: owner.cookie, "content-type": "image/png" }), body: source,
+    }), { params: Promise.resolve({ id: person.id }) } satisfies PersonContext);
+    expect(upload.status, await upload.clone().text()).toBe(200);
+    const uploadedPerson = await personRoute.GET(new Request(`${baseURL}/api/people/${person.id}`, { headers: headers({ cookie: owner.cookie }) }), { params: Promise.resolve({ id: person.id }) } satisfies PersonContext);
+    const serialized = (await uploadedPerson.json() as { person: { imageKey: string } }).person;
+    const key = [...mockDatabaseState.objects.keys()][0];
+    const denied = await imageRoute.GET(new Request(`${baseURL}/api/people/${person.id}/image`, { headers: headers({ cookie: other.cookie }) }), { params: Promise.resolve({ id: person.id }) } satisfies PersonContext);
+    const fetched = await imageRoute.GET(new Request(`${baseURL}/api/people/${person.id}/image`, { headers: headers({ cookie: owner.cookie }) }), { params: Promise.resolve({ id: person.id }) } satisfies PersonContext);
+    expect(fetched.status).toBe(200);
+    const fetchedBytes = Buffer.from(await fetched.arrayBuffer());
+    const fetchedMetadata = await sharp(fetchedBytes).metadata();
+
+    expect(serialized.imageKey).toBe(`/api/people/${person.id}/image`);
+    expect(serialized.imageKey).not.toContain(key);
+    expect(denied.status).toBe(404);
+    expect(fetched.headers.get("cache-control")).toBe("private, no-store");
+    expect(fetched.headers.get("content-type")).toBe("image/webp");
+    expect(fetchedMetadata.format).toBe("webp");
+
+    const runCleanup = () => imageCleanupRoute.GET(new Request(baseURL + "/api/cron/image-cleanup", {
+      headers: { authorization: "Bearer " + process.env.CRON_SECRET },
+    }));
+    expect((await put(owner.cookie)).status).toBe(200);
+    expect(mockDatabaseState.objects.size).toBe(2);
+    mockDatabaseState.failDelete = true;
+    expect((await runCleanup()).status).toBe(503);
+    mockDatabaseState.failDelete = false;
+    expect((await runCleanup()).status).toBe(200);
+    expect(mockDatabaseState.objects.has(key)).toBe(false);
+    expect(mockDatabaseState.objects.size).toBe(1);
+    const [replacement] = mockDatabaseState.objects.keys();
+    await database.query("INSERT INTO image_cleanup (key) VALUES ($1)", [replacement]);
+    expect((await runCleanup()).status).toBe(200);
+    expect(mockDatabaseState.objects.has(replacement)).toBe(true);
+    const removed = await imageRoute.DELETE(new Request(`${baseURL}/api/people/${person.id}/image`, {
+      method: "DELETE", headers: headers({ cookie: owner.cookie }),
+    }), { params: Promise.resolve({ id: person.id }) } satisfies PersonContext);
+    const unauthenticatedCleanup = await imageCleanupRoute.POST(new Request(`${baseURL}/api/cron/image-cleanup`, { method: "POST" }));
+    const cleanup = await imageCleanupRoute.POST(new Request(`${baseURL}/api/cron/image-cleanup`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }));
+    const cleanupResult = await cleanup.json() as { deleted: number; failed: number };
+
+    expect(removed.status).toBe(200);
+    expect(unauthenticatedCleanup.status).toBe(401);
+    expect(cleanup.status).toBe(200);
+    expect(cleanupResult).toMatchObject({ deleted: 1, failed: 0 });
+    expect(mockDatabaseState.objects.size).toBe(0);
   });
 
   it("applies concurrent rate limits atomically and rolls back earlier counters on rejection", async () => {

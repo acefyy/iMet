@@ -959,6 +959,7 @@ const Lanyard = ({
     renderer.toneMappingExposure = 1;
     const canvas = renderer.domElement;
     canvas.className = 'lanyard-canvas';
+    canvas.style.visibility = 'hidden';
     canvas.setAttribute('aria-hidden', 'true');
     document.body.appendChild(canvas);
 
@@ -1162,13 +1163,21 @@ const Lanyard = ({
           loadImage(imageCache, s.strapImage)
         ]).then(([front, back, strap]) => {
           if (!alive || token !== imageToken) return;
+          if ((s.frontImage && !front) || (s.backImage && !back) || (s.strapImage && !strap)) {
+            lifecycleRef.current.onFailure?.();
+            return;
+          }
           images.front = front;
           images.back = back;
           images.strap = strap;
           paintFaces();
           repaintStrap();
-          if ((s.frontImage && !front) || (s.backImage && !back)) lifecycleRef.current.onFailure?.();
-          else lifecycleRef.current.onReady?.();
+          // The canvas lives outside the React stage. Reveal only a printed frame.
+          render();
+          canvas.style.visibility = 'visible';
+          lifecycleRef.current.onReady?.();
+        }).catch(() => {
+          if (alive && token === imageToken) lifecycleRef.current.onFailure?.();
         });
       }
       const faceKey = `${layoutKey}|${s.cardColor}|${s.imageFit}`;
@@ -1363,6 +1372,7 @@ const Lanyard = ({
     };
 
     const pickCard = () => {
+      if (canvas.style.visibility !== 'visible') return null;
       cardGroup.updateMatrixWorld();
       const hits = raycaster.intersectObjects([bodyMesh, frontMesh, backMesh], false);
       return hits[0] || null;
@@ -1448,12 +1458,12 @@ const Lanyard = ({
       if (pickCard()) event.preventDefault();
     };
 
-    window.addEventListener('pointerdown', onPointerDown, true);
+    container.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
     canvas.addEventListener('lostpointercapture', onPointerUp);
-    window.addEventListener('touchstart', onTouchStart, { passive: false, capture: true });
+    container.addEventListener('touchstart', onTouchStart, { passive: false, capture: true });
 
     const resize = () => {
       view.width = Math.max(1, container.clientWidth);
@@ -1500,12 +1510,12 @@ const Lanyard = ({
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pointerdown', onPointerDown, true);
+      container.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
       canvas.removeEventListener('lostpointercapture', onPointerUp);
-      window.removeEventListener('touchstart', onTouchStart, true);
+      container.removeEventListener('touchstart', onTouchStart, true);
       window.removeEventListener('resize', resize);
       window.removeEventListener('scroll', onScroll, true);
       setCursor('');

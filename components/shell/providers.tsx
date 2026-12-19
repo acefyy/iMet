@@ -12,7 +12,10 @@ function AppProviders({ children }: { children: ReactNode }) {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
-  return <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="imet:appearance:v1" disableTransitionOnChange>
-    <DemoProvider><PageTransition><AppProviders>{children}</AppProviders></PageTransition></DemoProvider>
-  </ThemeProvider>;
+  return <>
+    <script dangerouslySetInnerHTML={{ __html: `try { var paused = localStorage.getItem("imet:pause-motion:v1"); document.documentElement.dataset.motion = paused === "true" ? "paused" : "full"; } catch { document.documentElement.dataset.motion = "full"; }` }} />
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="imet:appearance:v1" disableTransitionOnChange>
+      <DemoProvider><PageTransition><AppProviders>{children}</AppProviders></PageTransition></DemoProvider>
+    </ThemeProvider>
+  </>;
 }

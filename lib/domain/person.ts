@@ -31,10 +31,14 @@ export interface Person {
 
 export type PersonSummary = Person & { memory: string; place: string; metOn: string | null; introducedBy: string };
 
+export function sortMemories(memories: Memory[]): Memory[] {
+  return [...memories].sort((a, b) => (b.metOn ?? "").localeCompare(a.metOn ?? "") || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+}
+
 export function summarizePerson(person: Person): PersonSummary {
-  const ordered = [...person.memories].sort((a, b) => (b.metOn ?? "").localeCompare(a.metOn ?? "") || b.createdAt.localeCompare(a.createdAt));
-  const latest = ordered[0];
-  return { ...person, memory: latest?.note ?? "", place: latest?.place ?? "", metOn: latest?.metOn ?? null, introducedBy: latest?.introducedBy ?? "" };
+  const memories = sortMemories(person.memories);
+  const latest = memories[0];
+  return { ...person, memories, memory: latest?.note ?? "", place: latest?.place ?? "", metOn: latest?.metOn ?? null, introducedBy: latest?.introducedBy ?? "" };
 }
 
 export function initials(name: string): string {

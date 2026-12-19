@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDemoPeople } from "./fixtures";
-import { DEMO_STORAGE_KEY, readDemo, writeDemo } from "./storage";
+import { DEMO_STORAGE_KEY, MAX_DEMO_MEMORIES_PER_PERSON, readDemo, writeDemo } from "./storage";
 
 function browserStorage(initial: string | null) {
   let value = initial;
@@ -46,6 +46,18 @@ describe("demo storage", () => {
     expect(storage.setItem).toHaveBeenCalledWith(DEMO_STORAGE_KEY, expect.any(String));
   });
 
+  it("rejects records above the per-person memory limit without replacing storage", () => {
+    const [person] = createDemoPeople();
+    const memory = person.memories[0] ?? { id: "memory", note: "", place: "", metOn: null, introducedBy: "", introducedById: null, createdAt: person.savedAt };
+    const raw = JSON.stringify({ version: 2, people: [{ ...person, memories: Array.from({ length: MAX_DEMO_MEMORIES_PER_PERSON + 1 }, (_, index) => ({ ...memory, id: `memory-${index}` })) }] });
+    const storage = browserStorage(raw);
+    vi.stubGlobal("window", { localStorage: storage });
+
+    expect(() => readDemo()).toThrow("Invalid demo data");
+    expect(() => writeDemo([{ ...person, memories: Array.from({ length: MAX_DEMO_MEMORIES_PER_PERSON + 1 }, (_, index) => ({ ...memory, id: `new-memory-${index}` })) }])).toThrow("Invalid demo data");
+    expect(storage.value()).toBe(raw);
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
   it("rejects malformed collections without replacing them", () => {
     const raw = JSON.stringify({ version: 2, people: [{ id: "bad" }] });
     const storage = browserStorage(raw);

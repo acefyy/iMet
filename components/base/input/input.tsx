@@ -304,7 +304,7 @@ export function Input({
   return (
     <TextField
       {...textFieldProps}
-      className={className}
+      className={cx("imet-field", className)}
       // Don't clobber an explicit aria-label; fall back to the placeholder
       // only for unlabelled fields that don't provide one.
       aria-label={
@@ -332,7 +332,7 @@ export function Input({
             trailingIcon={trailingIcon}
             leadingAddon={leadingAddon}
             trailingAddon={trailingAddon}
-            fieldClassName={fieldClassName}
+            fieldClassName={cx("imet-input-shell", fieldClassName)}
           />
           {isInvalid && errorMessage != null ? (
             <AriaFieldError className={hintTextClassName(true)}>{errorMessage}</AriaFieldError>

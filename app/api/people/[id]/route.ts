@@ -57,7 +57,7 @@ export async function DELETE(request: Request, { params }: Context) {
     const current = await requireSession(request);
     const id = uuid((await params).id);
     await getDb().transaction(async (tx) => {
-      const [record] = await tx.select({ imageKey: people.imageKey }).from(people).where(and(eq(people.ownerId, current.user.id), eq(people.id, id)));
+      const [record] = await tx.select({ imageKey: people.imageKey }).from(people).where(and(eq(people.ownerId, current.user.id), eq(people.id, id))).for("update");
       if (!record) throw new HttpError(404, "This person is not in your collection.");
       if (record.imageKey) await tx.insert(imageCleanup).values({ key: record.imageKey }).onConflictDoNothing();
       await tx.update(memories).set({ introducedById: null }).where(and(eq(memories.ownerId, current.user.id), eq(memories.introducedById, id)));

@@ -43,6 +43,12 @@ async function badgeImages(person: DemoPerson): Promise<BadgeImages> {
   const symbol = new Image();
   symbol.src = "/brand/symbol-ink.svg";
   await symbol.decode();
+  let portrait: HTMLImageElement | null = null;
+  if (person.imageKey) {
+    const image = new Image();
+    image.src = person.imageKey;
+    try { await image.decode(); portrait = image; } catch { portrait = null; }
+  }
   const tokens = getComputedStyle(document.documentElement);
   const color = tokens.getPropertyValue(`--imet-${person.color}`).trim();
   const ink = tokens.getPropertyValue("--imet-dark-ink").trim();
@@ -87,8 +93,27 @@ async function badgeImages(person: DemoPerson): Promise<BadgeImages> {
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.textAlign = "center";
-      ctx.font = `600 128px ${heading}`;
-      ctx.fillText(initials(person.name), 512, 331);
+      if (portrait) {
+        const targetX = margin;
+        const targetY = 180;
+        const targetWidth = 848;
+        const targetHeight = 430;
+        const sourceAspect = portrait.naturalWidth / portrait.naturalHeight;
+        const targetAspect = targetWidth / targetHeight;
+        const sourceWidth = sourceAspect > targetAspect ? portrait.naturalHeight * targetAspect : portrait.naturalWidth;
+        const sourceHeight = sourceAspect > targetAspect ? portrait.naturalHeight : portrait.naturalWidth / targetAspect;
+        const sourceX = (portrait.naturalWidth - sourceWidth) / 2;
+        const sourceY = (portrait.naturalHeight - sourceHeight) / 2;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(targetX, targetY, targetWidth, targetHeight, 75);
+        ctx.clip();
+        ctx.drawImage(portrait, sourceX, sourceY, sourceWidth, sourceHeight, targetX, targetY, targetWidth, targetHeight);
+        ctx.restore();
+      } else {
+        ctx.font = `600 128px ${heading}`;
+        ctx.fillText(initials(person.name), 512, 331);
+      }
       ctx.textAlign = "left";
       ctx.font = `600 76px ${heading}`;
       const height = wrapText(ctx, person.name, margin, 670, 848, 84, 3);
@@ -127,10 +152,9 @@ export default function LanyardScene({ person, compact, flipped, onFlip, onReady
   const [error, setError] = useState(false);
   useEffect(() => {
     let active = true;
-    setImages(null);
     badgeImages(person).then((result) => { if (active) setImages(result); }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [person]);
+  }, [person.name, person.role, person.city, person.phone, person.color, person.imageKey, person.memory, person.place, person.metOn, person.introducedBy]);
   useEffect(() => { if (error) onFailure(); }, [error, onFailure]);
   if (!images || error) return null;
   return <Lanyard frontImage={images.front} backImage={images.back} strapImage={images.strap} cardColor={images.color} strapColor={images.ink} finish="matte" cornerRadius={0.3} size={compact ? 0.62 : 0.76} strapLength={compact ? 0.28 : 0.08} breeze={0} damping={0.65} flipped={flipped} onFlip={onFlip} onReady={onReady} onFailure={onFailure} />;

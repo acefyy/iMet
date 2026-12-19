@@ -16,7 +16,7 @@ export function findPeople(people: PersonSummary[], query: string, favorites: bo
     if (tag && !person.tags.some((item) => normalize(item) === tag)) return false;
     const text = normalize(fields(person).map(([, value]) => value).join(" "));
     return words.every((word) => text.includes(word));
-  }).sort((a, b) => sort === "name" ? a.name.localeCompare(b.name, "en") : sort === "met" ? (b.metOn ?? "").localeCompare(a.metOn ?? "") || b.savedAt.localeCompare(a.savedAt) : b.savedAt.localeCompare(a.savedAt));
+  }).sort((a, b) => sort === "name" ? a.name.localeCompare(b.name, "en") || a.id.localeCompare(b.id) : sort === "met" ? (b.metOn ?? "").localeCompare(a.metOn ?? "") || b.savedAt.localeCompare(a.savedAt) || a.id.localeCompare(b.id) : b.savedAt.localeCompare(a.savedAt) || a.id.localeCompare(b.id));
 }
 export function matchExcerpt(person: PersonSummary, query: string): { field: string; text: string; match: string } | null {
   const words = normalize(query).split(/\s+/u).filter(Boolean);

@@ -1,12 +1,13 @@
 import Image from "next/image";
-import { displayPhone, initials, type DemoPerson } from "@/lib/demo/person";
+import { displayPhone, type DemoPerson } from "@/lib/demo/person";
+import { PersonPortrait } from "@/components/people/person-portrait";
 
 export function StaticBadge({ person }: { person: DemoPerson }) {
   return <div className="static-stage" aria-hidden="true">
     <div className="lanyard-strap"><span>iMet</span></div><div className="lanyard-clip" />
     <div className="static-badge" data-color={person.color}>
       <span className="badge-slot" />
-      <span className="person-initials">{initials(person.name)}</span>
+      <PersonPortrait name={person.name} imageUrl={person.imageKey} />
       <p className="person-name">{person.name}</p>
       {person.role && <p className="person-role">{person.role}</p>}
       {person.city && <p className="static-badge-city" dir="auto">{person.city}</p>}

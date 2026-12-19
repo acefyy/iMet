@@ -17,7 +17,7 @@ export function createAuth(database: ReturnType<typeof drizzleAdapter>, config: 
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24, freshAge: 60 * 10, cookieCache: { enabled: false } },
     user: { deleteUser: { enabled: true, beforeDelete: async (currentUser) => {
       await getDb().transaction(async (tx) => {
-        const imageRows = await tx.select({ key: people.imageKey }).from(people).where(eq(people.ownerId, currentUser.id));
+        const imageRows = await tx.select({ key: people.imageKey }).from(people).where(eq(people.ownerId, currentUser.id)).for("update");
         const keys = imageRows.flatMap((row) => row.key ? [{ key: row.key }] : []);
         if (keys.length) await tx.insert(imageCleanup).values(keys).onConflictDoNothing();
         await tx.update(memories).set({ introducedById: null }).where(eq(memories.ownerId, currentUser.id));

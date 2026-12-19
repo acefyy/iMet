@@ -2,29 +2,16 @@ import { failure, HttpError, json, sameOrigin } from "@/lib/server/http";
 import { positiveLimit } from "@/lib/server/config";
 import { requireSession } from "@/lib/server/session";
 import { consumeLimits, privateKey } from "@/lib/server/rate-limit";
+import { MAX_PCM_BYTES, PCM_BYTES_PER_SECOND, RECORDING_SECONDS, pcmWavHeader } from "@/lib/domain/voice";
 
 export const runtime = "nodejs";
 
-export const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
-export const MAX_AUDIO_BYTES = 7_500_000;
+export const MAX_REQUEST_BYTES = MAX_PCM_BYTES + 16 * 1024;
+export const MAX_AUDIO_BYTES = MAX_PCM_BYTES;
 export const MAX_TRANSCRIPT_CHARACTERS = 4000;
-const RESERVED_SECONDS_PER_TRANSCRIPTION = 60;
+export const MAX_PROVIDER_RESPONSE_BYTES = 64 * 1024;
+const MAX_TRANSCRIPTION_SECONDS = RECORDING_SECONDS;
 const ELEVENLABS_TRANSCRIPTION_URL = "https://api.elevenlabs.io/v1/speech-to-text";
-const supportedMediaTypes = new Set([
-  "audio/aac",
-  "audio/flac",
-  "audio/m4a",
-  "audio/mp3",
-  "audio/mp4",
-  "audio/mpeg",
-  "audio/ogg",
-  "audio/wav",
-  "audio/webm",
-  "audio/x-m4a",
-  "audio/x-wav",
-  "video/mp4",
-  "video/webm",
-]);
 
 async function readRequestBody(request: Request): Promise<Uint8Array> {
   const contentLength = request.headers.get("content-length");
@@ -73,6 +60,62 @@ function providerError(status: number): HttpError {
   return new HttpError(502, "The transcription service could not complete this recording. Try again, or type your note instead.");
 }
 
+async function readProviderResponse(response: Response): Promise<unknown> {
+  const contentLength = response.headers.get("content-length");
+  if (contentLength && (!/^\d+$/.test(contentLength) || Number(contentLength) > MAX_PROVIDER_RESPONSE_BYTES)) {
+    throw new HttpError(502, "The transcription service returned an unreadable response. Try again, or type your note instead.");
+  }
+  if (!response.body) throw new HttpError(502, "The transcription service returned an unreadable response. Try again, or type your note instead.");
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_PROVIDER_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new HttpError(502, "The transcription service returned an unreadable response. Try again, or type your note instead.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+  } catch {
+    throw new HttpError(502, "The transcription service returned an unreadable response. Try again, or type your note instead.");
+  }
+}
+
+function transcriptionConfigured() {
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  const modelId = process.env.ELEVENLABS_MODEL;
+  const globalLimit = positiveLimit("GLOBAL_TRANSCRIPTION_DAILY_SECONDS");
+  const accountLimit = positiveLimit("ACCOUNT_TRANSCRIPTION_DAILY_SECONDS", 300);
+  return Boolean(apiKey && modelId && globalLimit && accountLimit);
+}
+
+export async function GET(request: Request) {
+  try {
+    await requireSession(request);
+    if (!transcriptionConfigured()) throw new HttpError(503, "Voice transcription is not configured. Type your note instead.");
+    return json({ available: true });
+  } catch (error) {
+    return failure(error);
+  }
+}
+
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
@@ -81,7 +124,7 @@ export async function POST(request: Request) {
     const apiKey = process.env.ELEVENLABS_API_KEY;
     const modelId = process.env.ELEVENLABS_MODEL;
     const globalLimit = positiveLimit("GLOBAL_TRANSCRIPTION_DAILY_SECONDS");
-    const accountLimit = positiveLimit("ACCOUNT_TRANSCRIPTION_DAILY_SECONDS", globalLimit);
+    const accountLimit = positiveLimit("ACCOUNT_TRANSCRIPTION_DAILY_SECONDS", 300);
     if (!apiKey || !modelId || !globalLimit || !accountLimit) {
       throw new HttpError(503, "Voice transcription is not configured. Type your note instead.");
     }
@@ -113,19 +156,23 @@ export async function POST(request: Request) {
     if (audio.size > MAX_AUDIO_BYTES) {
       throw new HttpError(413, "That recording is too large. Make a shorter recording and try again.");
     }
-    const mediaType = audio.type.split(";", 1)[0]?.trim().toLowerCase() ?? "";
-    if (!supportedMediaTypes.has(mediaType)) {
-      throw new HttpError(415, "This recording format is not supported. Try another browser or type your note instead.");
+    if (audio.type !== "application/octet-stream" || audio.size % 2 !== 0) {
+      throw new HttpError(415, "This recording could not be read. Record again, or type your note instead.");
+    }
+    const duration = audio.size / PCM_BYTES_PER_SECOND;
+    if (duration <= 0 || duration > MAX_TRANSCRIPTION_SECONDS) {
+      throw new HttpError(413, "That recording is longer than 60 seconds. Record a shorter note or type it instead.");
     }
 
-    // Reserve the maximum client recording duration so callers cannot understate paid audio usage.
+    const amount = Math.ceil(duration);
     await consumeLimits([
-      { key: privateKey("voice-transcription:global"), max: globalLimit, amount: RESERVED_SECONDS_PER_TRANSCRIPTION },
-      { key: privateKey(`voice-transcription:account:${current.user.id}`), max: accountLimit, amount: RESERVED_SECONDS_PER_TRANSCRIPTION },
+      { key: privateKey("voice-transcription:global"), max: globalLimit, amount },
+      { key: privateKey(`voice-transcription:account:${current.user.id}`), max: accountLimit, amount },
     ]);
 
+    const providerFile = new File([pcmWavHeader(audio.size), audio], "recording.wav", { type: "audio/wav" });
     const providerForm = new FormData();
-    providerForm.set("file", audio, audio.name || "recording.webm");
+    providerForm.set("file", providerFile);
     providerForm.set("model_id", modelId);
 
     let providerResponse: Response;
@@ -143,8 +190,9 @@ export async function POST(request: Request) {
 
     let result: unknown;
     try {
-      result = await providerResponse.json();
-    } catch {
+      result = await readProviderResponse(providerResponse);
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
       throw new HttpError(502, "The transcription service returned an unreadable response. Try again, or type your note instead.");
     }
     const transcript = result && typeof result === "object" && "text" in result ? result.text : undefined;

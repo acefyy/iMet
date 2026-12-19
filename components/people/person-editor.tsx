@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { usePathname } from "next/navigation";
-import { RiCheckLine, RiMicLine, RiPencilLine, RiText } from "@remixicon/react";
+import { usePathname, useRouter } from "next/navigation";
+import { RiArrowLeftLine, RiCheckLine, RiMicLine, RiPencilLine, RiText } from "@remixicon/react";
+import { MeetingDate } from "@/components/ui/meeting-date";
 import { Input } from "@/components/base/input/input";
 import { AppButton, AppLink } from "@/components/ui/actions";
 import { useDemo } from "@/components/demo/demo-provider";
@@ -11,6 +12,7 @@ import { request } from "@/lib/client/request";
 import { personInputSchema, type PersonInput } from "@/lib/domain/validation";
 import { badgeColors, type BadgeColor, type DemoPerson } from "@/lib/demo/person";
 import { StaticBadge } from "@/components/people/static-badge";
+import { Checkbox } from "@/components/ephemera/checkbox";
 import { VoiceCapture } from "@/components/people/voice-capture";
 
 const empty = { name: "", role: "", organization: "", city: "", phone: "", color: "butter" as BadgeColor, tags: "", memory: "", place: "", metOn: "", introducedBy: "", introducedById: null };
@@ -19,12 +21,16 @@ type Mode = "type" | "details" | "voice";
 const colorNames: Record<BadgeColor, string> = { butter: "Butter", pistachio: "Pistachio", peach: "Peach", lavender: "Lavender" };
 
 export function PersonEditor({ basePath, personId }: { basePath: "/demo/people" | "/people"; personId?: string }) {
+  const router = useRouter();
   const pathname = usePathname();
   const isDemo = pathname.startsWith("/demo/people");
   const demo = useDemo();
   const existing = isDemo ? demo.people.find((person) => person.id === personId) : undefined;
+  const [accountPortrait, setAccountPortrait] = useState<string | null>(null);
+  const [transcript, setTranscript] = useState("");
   const [mode, setMode] = useState<Mode>("details");
   const [reviewed, setReviewed] = useState(false);
+  const [groqConsent, setGroqConsent] = useState(false);
   const [form, setForm] = useState<FormValues>(empty);
   const [sourceText, setSourceText] = useState("");
   const [loading, setLoading] = useState(Boolean(personId && !isDemo));
@@ -35,7 +41,7 @@ export function PersonEditor({ basePath, personId }: { basePath: "/demo/people" 
   const initial = useRef(JSON.stringify(empty));
   const idempotencyKey = useRef<string | null>(null);
   const formJson = JSON.stringify(form);
-  const dirty = useMemo(() => formJson !== initial.current || sourceText.length > 0, [formJson, sourceText]);
+  const dirty = useMemo(() => formJson !== initial.current || sourceText.length > 0 || transcript.length > 0, [formJson, sourceText, transcript]);
   useUnsavedChanges(dirty && !saved);
 
   useEffect(() => {
@@ -48,6 +54,7 @@ export function PersonEditor({ basePath, personId }: { basePath: "/demo/people" 
     let active = true;
     void request<{ person: DemoPerson }>(`/api/people/${encodeURIComponent(personId)}`).then(({ person }) => {
       if (!active) return;
+      setAccountPortrait(person.imageKey);
       const memory = person.memories[0];
       const next: FormValues = { name: person.name, role: person.role, organization: person.organization, city: person.city, phone: person.phone ?? "", color: person.color, tags: person.tags.join(", "), memory: memory?.note ?? "", place: memory?.place ?? "", metOn: memory?.metOn ?? "", introducedBy: memory?.introducedBy ?? "", introducedById: memory?.introducedById ?? null };
       setForm(next); initial.current = JSON.stringify(next);
@@ -68,7 +75,7 @@ export function PersonEditor({ basePath, personId }: { basePath: "/demo/people" 
     tags: form.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
     savedAt: previewSavedAt,
     updatedAt: existing?.updatedAt ?? previewSavedAt,
-    imageKey: existing?.imageKey ?? null,
+    imageKey: isDemo ? null : accountPortrait,
     memories: existing?.memories ?? [],
     memory: form.memory,
     place: form.place,
@@ -79,7 +86,7 @@ export function PersonEditor({ basePath, personId }: { basePath: "/demo/people" 
   async function reviewSource() {
     const note = sourceText.trim();
     if (!note) { setError("Add a detail you remember, or choose Add details to start with their name."); return; }
-    if (isDemo) {
+    if (isDemo || !groqConsent) {
       update("memory", note);
       setReviewed(true);
       setMode("details");
@@ -101,7 +108,7 @@ export function PersonEditor({ basePath, personId }: { basePath: "/demo/people" 
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || saved) return;
     const result = personInputSchema.safeParse({ ...form, tags: form.tags.split(",").map((tag) => tag.trim()).filter(Boolean), introducedById: form.introducedById || null });
     if (!result.success) { setError(result.error.issues[0]?.message ?? "Check the details and try again."); return; }
     setBusy(true); setError("");
@@ -125,49 +132,50 @@ export function PersonEditor({ basePath, personId }: { basePath: "/demo/people" 
         savedId = response.person.id;
       }
       initial.current = JSON.stringify(form); setSaved(true);
-      window.location.assign(`${basePath}/${encodeURIComponent(savedId)}`);
+      router.replace(`${basePath}/${encodeURIComponent(savedId)}`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "We could not confirm the save. Your details are still here. Try again.");
     } finally { setBusy(false); }
   }
 
-  if (loading) return <p role="status" className="form-sheet">Opening this person…</p>;
+  if (loading || (isDemo && personId && demo.status === "loading")) return <p role="status" className="form-sheet">Opening this person…</p>;
   if (personId && isDemo && !existing) return <section className="empty-state"><h1 className="page-heading">This person is not in your collection.</h1><p>The demo may have been reset or this link may be old.</p><AppLink href={basePath}>Your people</AppLink></section>;
 
   return <div className="capture-layout">
     <section className="form-sheet" aria-labelledby="capture-title">
-      <AppLink href={personId ? `${basePath}/${encodeURIComponent(personId)}` : basePath} variant="ghost">← Back to people</AppLink>
+      <AppLink href={personId ? `${basePath}/${encodeURIComponent(personId)}` : basePath} variant="secondary" className="back-link" leadingIcon={RiArrowLeftLine}>Back to people</AppLink>
       <span className="paper-label">{personId ? "A detail to keep current" : "A new person to remember"}</span>
       <h1 id="capture-title" className="page-heading">{personId ? "Edit their details." : "Remember someone."}</h1>
       {!personId && <div className="capture-tabs" role="group" aria-label="How would you like to remember them?">
-        <AppButton type="button" variant={mode === "type" ? "primary" : "secondary"} aria-pressed={mode === "type"} leadingIcon={RiText} onClick={() => setMode("type")}>Type it</AppButton>
-        <AppButton type="button" variant={mode === "voice" ? "primary" : "secondary"} aria-pressed={mode === "voice"} leadingIcon={RiMicLine} onClick={() => setMode("voice")}>Say it</AppButton>
-        <AppButton type="button" variant={mode === "details" ? "primary" : "secondary"} aria-pressed={mode === "details"} leadingIcon={RiPencilLine} onClick={() => setMode("details")}>Add details</AppButton>
+        <AppButton type="button" variant={mode === "type" ? "primary" : "secondary"} disabled={busy || extracting} aria-pressed={mode === "type"} leadingIcon={RiText} onClick={() => setMode("type")}>Type it</AppButton>
+        <AppButton type="button" variant={mode === "voice" ? "primary" : "secondary"} disabled={busy || extracting} aria-pressed={mode === "voice"} leadingIcon={RiMicLine} onClick={() => setMode("voice")}>Say it</AppButton>
+        <AppButton type="button" variant={mode === "details" ? "primary" : "secondary"} disabled={busy || extracting} aria-pressed={mode === "details"} leadingIcon={RiPencilLine} onClick={() => setMode("details")}>Add details</AppButton>
       </div>}
       {mode === "voice" && !personId && isDemo && <div className="storage-error"><p>Voice capture is not configured for the demo. Your browser will not start recording. Type the memory instead.</p><AppButton type="button" variant="secondary" onClick={() => setMode("type")}>Type it instead</AppButton></div>}
-      {mode === "voice" && !personId && !isDemo && <div className="form-sheet voice-capture-sheet"><VoiceCapture onTranscriptChange={setSourceText} />{sourceText && <AppButton type="button" onClick={() => { update("memory", sourceText.trim()); setReviewed(true); setMode("details"); }}>Review transcript</AppButton>}</div>}
-      {mode === "type" && !personId && !reviewed ? <div className="form-stack">
-        <div><label className="form-label" htmlFor="source-note">What do you remember?</label><textarea id="source-note" className="form-textarea" dir="auto" maxLength={4000} value={sourceText} onChange={(event) => setSourceText(event.target.value)} placeholder="A place, an introduction, something you talked about…" /><p className="form-hint">{isDemo ? "This note stays on this device in the demo. It will be saved as your own words." : "Your note is used only when you choose Review details. Check every suggested field before saving."}</p></div>
+      {mode === "voice" && !personId && !isDemo && <div className="form-sheet voice-capture-sheet"><VoiceCapture onTranscriptChange={setTranscript} />{transcript && <AppButton type="button" onClick={() => { update("memory", transcript.trim()); setReviewed(true); setMode("details"); }}>Review transcript</AppButton>}</div>}
+      {mode === "type" && !personId ? <div className="form-stack">
+        <div><label className="form-label" htmlFor="source-note">What do you remember?</label><textarea id="source-note" className="form-textarea" dir="auto" maxLength={4000} value={sourceText} disabled={extracting} onChange={(event) => { setSourceText(event.target.value); setGroqConsent(false); }} placeholder="A place, an introduction, something you talked about…" /><p className="form-hint">{isDemo ? "This note stays on this device in the demo. It will be saved as your own words." : "Leave the box unchecked to review your own words without sending them to Groq."}</p></div>
+        {!isDemo && <label className="settings-toggle"><Checkbox checked={groqConsent} disabled={extracting} onCheckedChange={(checked) => setGroqConsent(checked === true)} aria-label="Agree to send this note to Groq" /><span><strong>Send this note to Groq for suggested details</strong><small>Groq receives the note to prepare an editable draft. iMet saves nothing until you review and choose Save person.</small></span></label>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <AppButton type="button" disabled={extracting} onClick={() => { void reviewSource(); }}>{extracting ? "Preparing draft…" : "Review details"}</AppButton>
-      </div> : <form onSubmit={submit} className="form-stack" aria-busy={busy || extracting}>
-        {mode === "type" && reviewed && <p className="form-hint">Your note is ready to review. Complete what you know, leave uncertain details empty, and save when it looks right.</p>}
+      </div> : mode === "voice" ? null : <form onSubmit={submit} className="form-stack" aria-busy={busy || extracting}>
+        {reviewed && <p className="form-hint">Your note is ready to review. Complete what you know, leave uncertain details empty, and save when it looks right.</p>}
         <fieldset><legend>Identity</legend>
-          <Input name="name" label="Name or something you recognize" isRequired autoComplete="off" maxLength={100} value={form.name} onChange={(value) => update("name", value)} autoFocus className="imet-field" fieldClassName="imet-input-shell" />
-          <div className="form-two-columns"><Input label="What they do" maxLength={120} value={form.role} onChange={(value) => update("role", value)} className="imet-field" fieldClassName="imet-input-shell" /><Input label="Organization" maxLength={120} value={form.organization} onChange={(value) => update("organization", value)} className="imet-field" fieldClassName="imet-input-shell" /></div>
-          <div className="form-two-columns"><Input label="City" maxLength={80} value={form.city} onChange={(value) => update("city", value)} className="imet-field" fieldClassName="imet-input-shell" /><Input label="Phone, including country code" type="tel" inputDir="ltr" autoComplete="tel" placeholder="+92…" maxLength={50} value={form.phone} onChange={(value) => update("phone", value)} className="imet-field" fieldClassName="imet-input-shell" /></div>
+          <Input name="name" label="Name or something you recognize" isRequired autoComplete="off" maxLength={100} value={form.name} onChange={(value) => update("name", value)} autoFocus />
+          <div className="form-two-columns"><Input label="What they do" maxLength={120} value={form.role} onChange={(value) => update("role", value)} /><Input label="Organization" maxLength={120} value={form.organization} onChange={(value) => update("organization", value)} /></div>
+          <div className="form-two-columns"><Input label="City" maxLength={80} value={form.city} onChange={(value) => update("city", value)} /><Input label="Phone, including country code" type="tel" inputDir="ltr" autoComplete="tel" placeholder="+92…" maxLength={50} value={form.phone} onChange={(value) => update("phone", value)} /></div>
         </fieldset>
         <fieldset className="form-section"><legend>How you met</legend>
-          <Input label="Where you met" maxLength={160} value={form.place} onChange={(value) => update("place", value)} className="imet-field" fieldClassName="imet-input-shell" />
-          <div className="form-two-columns"><Input label="When you met" type="date" value={form.metOn} onChange={(value) => update("metOn", value)} className="imet-field" fieldClassName="imet-input-shell" /><Input label="Who introduced you" maxLength={160} value={form.introducedBy} onChange={(value) => update("introducedBy", value)} className="imet-field" fieldClassName="imet-input-shell" /></div>
+          <Input label="Where you met" maxLength={160} value={form.place} onChange={(value) => update("place", value)} />
+          <div className="form-two-columns"><MeetingDate label="When you met" value={form.metOn} onChange={(value) => update("metOn", value)} /><Input label="Who introduced you" maxLength={160} value={form.introducedBy} onChange={(value) => update("introducedBy", value)} /></div>
           <div><label className="form-label" htmlFor="memory-note">A detail worth keeping</label><textarea id="memory-note" className="form-textarea" dir="auto" maxLength={4000} value={form.memory} onChange={(event) => update("memory", event.target.value)} placeholder="What did you talk about? What do you want to remember?" /><p className="form-hint">{form.memory.length}/4000</p></div>
         </fieldset>
         <fieldset className="form-section"><legend>More details</legend>
-          <Input label="Tags, separated by commas" maxLength={320} value={form.tags} onChange={(value) => update("tags", value)} hint="Up to 8 tags, 32 characters each." className="imet-field" fieldClassName="imet-input-shell" />
+          <Input label="Tags, separated by commas" maxLength={320} value={form.tags} onChange={(value) => update("tags", value)} hint="Up to 8 tags, 32 characters each." />
           <div><span className="form-label" id="badge-color-label">Badge color</span><div className="color-choices" role="radiogroup" aria-labelledby="badge-color-label">{badgeColors.map((color) => <label key={color} className="color-choice"><input type="radio" name="badge-color" value={color} checked={form.color === color} onChange={() => setForm((current) => ({ ...current, color }))} /><span className="color-swatch" data-color={color} aria-hidden="true" /><span>{colorNames[color]}</span></label>)}</div></div>
         </fieldset>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <AppButton type="submit" leadingIcon={RiCheckLine} disabled={busy}>{busy ? "Saving…" : personId ? "Save changes" : "Save person"}</AppButton>
+        <AppButton type="submit" leadingIcon={RiCheckLine} disabled={busy || saved}>{busy || saved ? "Saving…" : personId ? "Save changes" : "Save person"}</AppButton>
       </form>}
     </section>
     <aside className="capture-preview" aria-label="Badge preview"><p className="paper-label">A person, in context</p><StaticBadge person={previewPerson} /></aside>
